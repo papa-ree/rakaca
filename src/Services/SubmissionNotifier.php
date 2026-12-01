@@ -6,6 +6,7 @@ use Bale\Core\Models\UserProfile;
 use Bale\Wara\Models\WaraClient;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Paparee\Rakaca\Models\NotificationDestination;
 use Paparee\Rakaca\Models\RakacaSubmission;
 use Paparee\Rakaca\Notifications\SubmissionStatusChanged;
 use Throwable;
@@ -13,11 +14,11 @@ use Throwable;
 final class SubmissionNotifier
 {
     /**
-     * Kirim kabar status ke pemohon, dan ke nomor petugas saat pengajuan masuk.
+     * Kirim kabar status ke pemohon, dan ke tujuan aktif saat pengajuan masuk.
      *
      * @return bool false hanya bila nomor pemohon kosong.
      */
-    public function notify(RakacaSubmission $submission, bool $includeOfficers = false): bool
+    public function notify(RakacaSubmission $submission, bool $includeOfficers = false, bool $slaReminder = false): bool
     {
         if (! config('rakaca.notify.enabled')) {
             return true;
@@ -46,20 +47,22 @@ final class SubmissionNotifier
         }
 
         if ($includeOfficers) {
-            foreach ((array) config('rakaca.notify.recipients', []) as $phone) {
-                $normalized = UserProfile::normalize($phone);
+            foreach (NotificationDestination::query()->active()->get() as $destination) {
+                $recipient = $destination->type === NotificationDestination::TYPE_GROUP
+                    ? trim($destination->value)
+                    : UserProfile::normalize($destination->value);
 
-                if ($normalized !== null) {
-                    $recipients[] = $normalized;
+                if ($recipient !== null && $recipient !== '') {
+                    $recipients[] = $recipient;
                 }
             }
         }
 
-        $recipients = array_unique($recipients);
+        $recipients = array_values(array_unique($recipients));
 
         if ($recipients !== []) {
             try {
-                $notification = new SubmissionStatusChanged($submission);
+                $notification = new SubmissionStatusChanged($submission, $slaReminder);
 
                 foreach ($recipients as $phone) {
                     Notification::route('wara', $phone)->notify($notification);

@@ -81,7 +81,49 @@ class InstallRakacaCommand extends Command
         );
 
         $this->line('  + Client Wara: '.$client->name);
-        $this->line('  Petakan purpose "'.config('rakaca.notify.purpose', 'rakaca').'" ke device di menu Wara > Client setelah wara:sync-devices.');
+
+        $this->mapWaraRoute($client);
+    }
+
+    /**
+     * Petakan purpose Rakaca ke device yang sedang login.
+     *
+     * Tanpa baris ini `WaraManager` gagal keras (tanpa fallback) dan notifikasi
+     * ke daftar tujuan tidak pernah terkirim.
+     */
+    protected function mapWaraRoute(object $client): void
+    {
+        if (! Schema::hasTable('wara_routes') || ! Schema::hasTable('wara_sessions')) {
+            return;
+        }
+
+        $device = \Bale\Wara\Models\WaraSession::query()
+            ->where('is_logged_in', true)
+            ->orderByDesc('last_seen_at')
+            ->first();
+
+        if ($device === null) {
+            $this->warn('Device WhatsApp belum terhubung — mapping purpose menunggu.');
+
+            return;
+        }
+
+        $purpose = (string) config('rakaca.notify.purpose', 'rakaca');
+
+        $route = \Bale\Wara\Models\WaraRoute::query()
+            ->where('client_id', $client->getKey())
+            ->where('purpose', $purpose)
+            ->first() ?? new \Bale\Wara\Models\WaraRoute;
+
+        $route->forceFill([
+            'client_id' => $client->getKey(),
+            'purpose' => $purpose,
+            'device_id' => $device->device_id,
+            'outbound_enabled' => true,
+            'inbound_webhook_enabled' => false,
+        ])->save();
+
+        $this->line('  + Route Wara: '.$purpose.' -> '.$device->device_id);
     }
 
     protected function seedPermissions(): void
@@ -124,6 +166,8 @@ class InstallRakacaCommand extends Command
             'analytic.read',
             'analytic.update',
             'analytic.delete',
+            'notification.read',
+            'notification.update',
             'select-bale',
         ];
 

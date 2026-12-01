@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Illuminate\Support\Str;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\Form;
+use Paparee\Rakaca\Models\NotificationDestination;
 use Paparee\Rakaca\Models\RakacaService;
 use Paparee\Rakaca\Models\RakacaSubmission;
 use Paparee\Rakaca\Notifications\SubmissionStatusChanged;
@@ -62,7 +63,7 @@ beforeEach(function () {
     config()->set('rakaca.notify.enabled', true);
     config()->set('rakaca.notify.client_name', 'Rakaca (Package)');
     config()->set('rakaca.notify.purpose', 'rakaca');
-    config()->set('rakaca.notify.recipients', []);
+    NotificationDestination::query()->delete();
 
     WaraClient::query()->create([
         'type' => WaraClient::TYPE_SERVICE,
@@ -72,7 +73,11 @@ beforeEach(function () {
 });
 
 it('submitFiles mengirim ke pemohon dan nomor petugas', function () {
-    config()->set('rakaca.notify.recipients', ['081200000001']);
+    NotificationDestination::query()->create([
+        'type' => 'phone',
+        'value' => '081200000001',
+        'is_active' => true,
+    ]);
 
     $submission = submissionNotifierFixture();
 
@@ -90,7 +95,11 @@ it('submitFiles mengirim ke pemohon dan nomor petugas', function () {
 });
 
 it('requestRevision hanya mengirim ke pemohon', function () {
-    config()->set('rakaca.notify.recipients', ['081200000001']);
+    NotificationDestination::query()->create([
+        'type' => 'phone',
+        'value' => '081200000001',
+        'is_active' => true,
+    ]);
 
     $submission = submissionNotifierFixture();
     $submission->update(['status' => SubmissionStatus::Diproses]);
@@ -101,7 +110,11 @@ it('requestRevision hanya mengirim ke pemohon', function () {
 });
 
 it('nomor pemohon kosong mengembalikan false tapi petugas tetap dikirim', function () {
-    config()->set('rakaca.notify.recipients', ['081200000001']);
+    NotificationDestination::query()->create([
+        'type' => 'phone',
+        'value' => '081200000001',
+        'is_active' => true,
+    ]);
 
     $submission = submissionNotifierFixture(null);
 
@@ -125,7 +138,11 @@ it('client wara yang tidak ada berarti tidak ada kiriman', function () {
 });
 
 it('nomor pemohon yang sama dengan petugas hanya dikirimi sekali', function () {
-    config()->set('rakaca.notify.recipients', ['081234567890']);
+    NotificationDestination::query()->create([
+        'type' => 'phone',
+        'value' => '081234567890',
+        'is_active' => true,
+    ]);
 
     $submission = submissionNotifierFixture('081234567890');
 

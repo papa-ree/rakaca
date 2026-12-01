@@ -1,10 +1,14 @@
 <?php
 
 use Bale\Api\Services\TokenManager;
+use Bale\Wara\Models\WaraClient;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Illuminate\Support\Str;
 use Paparee\Rakaca\Models\Form;
+use Paparee\Rakaca\Models\NotificationDestination;
 use Paparee\Rakaca\Models\RakacaService;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Notifications\SubmissionStatusChanged;
 
 beforeEach(function () {
     $this->tokens = app(TokenManager::class);
@@ -106,6 +110,38 @@ test('can create submission with submission.write ability', function () {
     $this->assertDatabaseHas('rakaca_submissions', [
         'rakaca_form_id' => $form->id,
     ]);
+});
+
+test('creating submission notifies active whatsapp destinations', function () {
+    NotificationFacade::fake();
+
+    config()->set('rakaca.notify.enabled', true);
+    config()->set('rakaca.notify.client_name', 'Rakaca (Package)');
+
+    WaraClient::query()->create([
+        'type' => WaraClient::TYPE_SERVICE,
+        'name' => 'Rakaca (Package)',
+        'is_active' => true,
+    ]);
+    NotificationDestination::query()->create([
+        'type' => 'group',
+        'value' => '120363025982934543@g.us',
+        'is_active' => true,
+    ]);
+
+    $form = createRakacaForm('Notify Form');
+    $issued = $this->tokens->issue('Client', ['rakaca.submission.write']);
+
+    $this->postJson('/api/v1/rakaca/submissions', [
+        'rakaca_form_id' => $form->id,
+        'items' => ['summary' => 'Laptop rusak'],
+    ], ['Authorization' => 'Bearer '.$issued['plain']])
+        ->assertCreated();
+
+    NotificationFacade::assertSentOnDemand(
+        SubmissionStatusChanged::class,
+        fn ($notification, $channels, $notifiable) => $notifiable->routes['wara'] === '120363025982934543@g.us'
+    );
 });
 
 test('cannot create submission without submission.write ability', function () {

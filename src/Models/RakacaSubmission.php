@@ -4,6 +4,7 @@ namespace Paparee\Rakaca\Models;
 
 use App\Models\User;
 use Bale\Core\Traits\LogsActivity;
+use Bale\Samvada\Services\ConversationService;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Paparee\Rakaca\Casts\SubmissionStatusCast;
 use Paparee\Rakaca\Enums\SubmissionStatus;
+use Paparee\Rakaca\Services\ApplicantWhatsAppService;
 
 class RakacaSubmission extends Model
 {
@@ -31,6 +33,7 @@ class RakacaSubmission extends Model
         'sla_started_at',
         'sla_due_at',
         'sla_paused_at',
+        'sla_reminded_at',
     ];
 
     protected $casts = [
@@ -42,12 +45,36 @@ class RakacaSubmission extends Model
         'sla_started_at' => 'datetime',
         'sla_due_at' => 'datetime',
         'sla_paused_at' => 'datetime',
+        'sla_reminded_at' => 'datetime',
         'created_at' => 'datetime:d M Y',
         'updated_at' => 'datetime:d M Y',
     ];
 
     protected static function booted(): void
     {
+        static::created(function (RakacaSubmission $submission) {
+            // Verifikasi nomor WhatsApp pemohon berjalan asinkron; hasilnya
+            // dipakai tombol chat di halaman detail.
+            app(ApplicantWhatsAppService::class)->queueVerification($submission->user);
+
+            if (! class_exists(ConversationService::class) || blank(config('samvada.index_key'))) {
+                return;
+            }
+
+            $phone = $submission->user?->profile?->phone;
+
+            if (blank($phone)) {
+                return;
+            }
+
+            app(ConversationService::class)->seed(
+                'rakaca_submission',
+                (string) $submission->getKey(),
+                $phone,
+                'Pengajuan '.$submission->code.' diterima.',
+            );
+        });
+
         static::updating(function (RakacaSubmission $model) {
             if ($model->isDirty('status') && ! $model->isDirty('status_changed_at')) {
                 $model->status_changed_at = now();

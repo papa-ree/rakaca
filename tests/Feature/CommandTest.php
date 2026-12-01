@@ -26,6 +26,34 @@ it('rakaca:install seeds permissions dan sync root', function () {
     }
 });
 
+it('rakaca:install --with-wa-notify memetakan purpose ke device yang login', function () {
+    \Bale\Wara\Models\WaraSession::query()->create([
+        'device_id' => 'wago prod',
+        'jid' => '6285126061182@s.whatsapp.net',
+        'display_name' => 'Nawasara Agent',
+        'is_present' => true,
+        'is_connected' => true,
+        'is_logged_in' => true,
+        'last_seen_at' => now(),
+    ]);
+
+    $this->artisan('rakaca:install', ['--with-wa-notify' => true])
+        ->expectsConfirmation('Buat client Wara "'.config('rakaca.notify.client_name').'" untuk notifikasi WhatsApp?', 'yes')
+        ->assertExitCode(0);
+
+    $client = \Bale\Wara\Models\WaraClient::query()
+        ->where('name', config('rakaca.notify.client_name'))
+        ->sole();
+
+    $route = \Bale\Wara\Models\WaraRoute::query()
+        ->where('client_id', $client->getKey())
+        ->where('purpose', config('rakaca.notify.purpose'))
+        ->sole();
+
+    expect($route->device_id)->toBe('wago prod')
+        ->and($route->outbound_enabled)->toBeTrue();
+});
+
 it('rakaca:make-service membuat service baru via --name', function () {
     $this->artisan('rakaca:make-service', ['--name' => 'Test Service Baru'])
         ->assertExitCode(0);

@@ -12,6 +12,7 @@ use Paparee\Rakaca\Livewire\Pages\Landlord\BaleUser\Form;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Dashboard\Index as LandlordDashboardIndex;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Form\Form as RakacaForm;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Form\Index as RakacaFormIndex;
+use Paparee\Rakaca\Livewire\Pages\Landlord\Notification\Index as NotificationIndex;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Organization\Create;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Organization\Edit;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Overview\Index as OverviewIndex;
@@ -105,6 +106,11 @@ Route::middleware(['web'])->group(function () {
                 Route::get('analytics/{analytic}/edit', Paparee\Rakaca\Livewire\Pages\Landlord\Analytic\Edit::class)->name('landlord.analytic.edit');
             });
 
+        });
+
+        // Tujuan notifikasi WhatsApp tidak bergantung pada permission dashboard.
+        Route::group(['prefix' => 'rakaca', 'middleware' => ['permission:notification.read']], function () {
+            Route::get('notifications', NotificationIndex::class)->name('landlord.notification.index');
         });
 
         // redirect from dashboard redirector in core package

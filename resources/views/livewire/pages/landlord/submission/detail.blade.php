@@ -6,6 +6,16 @@
     <div class="mt-6 max-w-5xl mx-auto">
         <x-core::page-header :title="__('Detail Pengajuan')" :subtitle="__('Kode: ').$submission->code">
             <x-slot name="actions">
+                @if($this->chatVisible)
+                    <x-core::button
+                        type="button"
+                        variant="success"
+                        wire:click="openChat"
+                        :disabled="! $this->canChat"
+                        :label="__('Chat Pemohon')">
+                        <x-slot name="icon"><x-lucide-message-circle class="w-4 h-4" /></x-slot>
+                    </x-core::button>
+                @endif
                 <x-core::button type="button" variant="secondary" wire:click="back" :label="__('Kembali')">
                     <x-slot name="icon"><x-lucide-arrow-left class="w-4 h-4" /></x-slot>
                 </x-core::button>

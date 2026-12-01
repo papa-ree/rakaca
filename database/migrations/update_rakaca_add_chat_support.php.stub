@@ -1,0 +1,61 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Dukungan chat & notifikasi Rakaca dalam satu file: tujuan notifikasi,
+ * verifikasi WhatsApp pemohon, dan pengingat SLA.
+ *
+ * Idempoten supaya instalasi yang sudah menjalankan migration lama aman.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (! Schema::hasTable('rakaca_notification_destinations')) {
+            Schema::create('rakaca_notification_destinations', function (Blueprint $table) {
+                $table->uuid('id')->primary();
+                $table->string('type');
+                $table->string('value');
+                $table->boolean('is_active')->default(true);
+                $table->timestamps();
+
+                $table->unique(['type', 'value']);
+            });
+        }
+
+        if (Schema::hasTable('rakaca_submissions') && ! Schema::hasColumn('rakaca_submissions', 'sla_reminded_at')) {
+            Schema::table('rakaca_submissions', function (Blueprint $table) {
+                $table->timestamp('sla_reminded_at')->nullable()->after('sla_paused_at');
+            });
+        }
+
+        if (! Schema::hasTable('rakaca_applicant_verifications')) {
+            Schema::create('rakaca_applicant_verifications', function (Blueprint $table) {
+                $table->uuid('id')->primary();
+                $table->uuid('user_uuid')->unique();
+                $table->text('phone');
+                // NULL = belum pernah berhasil diperiksa. Kegagalan gateway tidak
+                // pernah menulis false, supaya tombol chat tidak terkunci diam-diam.
+                $table->boolean('is_on_whatsapp')->nullable();
+                $table->timestamp('checked_at')->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('rakaca_applicant_verifications');
+
+        if (Schema::hasTable('rakaca_submissions') && Schema::hasColumn('rakaca_submissions', 'sla_reminded_at')) {
+            Schema::table('rakaca_submissions', function (Blueprint $table) {
+                $table->dropColumn('sla_reminded_at');
+            });
+        }
+
+        Schema::dropIfExists('rakaca_notification_destinations');
+    }
+};

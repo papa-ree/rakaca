@@ -46,6 +46,18 @@ return [
                     'icon' => 'user-check',
                     'permission' => 'personal-service.read',
                 ],
+                [
+                    'label' => 'Notifikasi WA',
+                    'url' => 'rakaca/notifications',
+                    'icon' => 'message-square',
+                    'permission' => 'notification.read',
+                ],
+                [
+                    'label' => 'Inbox',
+                    'url' => 'samvada/inbox',
+                    'icon' => 'message-square',
+                    'permission' => 'samvada.read',
+                ],
             ],
         ],
 

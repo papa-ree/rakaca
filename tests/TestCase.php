@@ -61,6 +61,7 @@ class TestCase extends Orchestra
         $this->createBaleTables();
         $this->createUserProfilesTable();
         $this->createWaraClientsTable();
+        $this->createNotificationDestinationTable();
         $this->createRakacaTables();
         $this->createApiTokensTable();
     }
@@ -219,6 +220,18 @@ class TestCase extends Orchestra
         });
     }
 
+    protected function createNotificationDestinationTable(): void
+    {
+        Schema::create('rakaca_notification_destinations', function ($table) {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->string('value');
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+            $table->unique(['type', 'value']);
+        });
+    }
+
     protected function createRakacaTables(): void
     {
         Schema::create('rakaca_services', function ($table) {
@@ -258,6 +271,7 @@ class TestCase extends Orchestra
             $table->timestamp('sla_started_at')->nullable();
             $table->timestamp('sla_due_at')->nullable();
             $table->timestamp('sla_paused_at')->nullable();
+            $table->timestamp('sla_reminded_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
             $table->foreign('rakaca_form_id')->references('id')->on('rakaca_forms')->cascadeOnDelete();
@@ -294,6 +308,15 @@ class TestCase extends Orchestra
             $table->foreign('rakaca_submission_id')->references('id')->on('rakaca_submissions')->cascadeOnDelete();
             $table->foreign('processed_by')->references('uuid')->on('users')->nullOnDelete();
             $table->foreign('resolved_by')->references('uuid')->on('users')->nullOnDelete();
+        });
+
+        Schema::create('rakaca_applicant_verifications', function ($table) {
+            $table->uuid('id')->primary();
+            $table->uuid('user_uuid')->unique();
+            $table->text('phone');
+            $table->boolean('is_on_whatsapp')->nullable();
+            $table->timestamp('checked_at')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('person_has_services', function ($table) {

@@ -3,11 +3,13 @@
 namespace Paparee\Rakaca\Livewire\Pages\Landlord\Submission;
 
 use Bale\Core\Support\Sanitize;
+use Illuminate\Support\Facades\Route;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Services\ApplicantWhatsAppService;
 use Paparee\Rakaca\Services\TicketWorkflowService;
 
 #[Layout('rakaca::layouts.app')]
@@ -138,11 +140,16 @@ class Detail extends Component
 
         $this->submission = $submission->load([
             'form.service',
-            'user',
+            'user.profile',
             'uploads',
             'response.processedBy',
             'response.resolvedBy',
         ]);
+
+        // Nomor bisa berubah sejak pengajuan dibuat; periksa ulang hanya bila
+        // hasil yang tersimpan sudah tidak cocok. Tombol tetap nonaktif sampai
+        // job selesai — tidak ada polling.
+        app(ApplicantWhatsAppService::class)->queueVerification($this->submission->user);
 
         $this->resolution = $this->submission->response?->resolution_data ?? [];
         $this->reason = $this->submission->response?->rejection_reason ?? '';
@@ -193,6 +200,42 @@ class Detail extends Component
 
         $this->dispatch('toast', message: __('Tiket diambil alih (diproses).'), type: 'success');
         $this->redirectRoute('rakaca.landlord.submission.detail', ['submission' => $this->submission->id], navigate: true);
+    }
+
+    /**
+     * Tombol chat hanya tampil bila nomor ada dan Samvada bisa dibuka.
+     */
+    public function getChatVisibleProperty(): bool
+    {
+        return Route::has('samvada.inbox')
+            && auth()->user()?->can('samvada.read')
+            && filled($this->submission->user?->profile?->phone);
+    }
+
+    /**
+     * Tombol aktif hanya setelah nomor terverifikasi ada di WhatsApp.
+     */
+    public function getCanChatProperty(): bool
+    {
+        return $this->chatVisible
+            && app(ApplicantWhatsAppService::class)->isVerified($this->submission->user);
+    }
+
+    public function openChat(): void
+    {
+        if (! $this->canChat) {
+            abort(403);
+        }
+
+        $url = app(ApplicantWhatsAppService::class)->chatUrl($this->submission);
+
+        if ($url === null) {
+            $this->dispatch('toast', message: __('Samvada belum tersedia.'), type: 'error');
+
+            return;
+        }
+
+        $this->redirect($url, navigate: true);
     }
 
     public function executeAction(): void

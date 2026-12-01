@@ -25,9 +25,5 @@ return [
         'enabled' => (bool) env('RAKACA_WA_NOTIFY', false),
         'purpose' => env('RAKACA_WA_PURPOSE', 'rakaca'),
         'client_name' => env('RAKACA_WA_CLIENT_NAME', 'Rakaca (Package)'),
-        'recipients' => array_values(array_filter(array_map(
-            'trim',
-            explode(',', (string) env('RAKACA_WA_RECIPIENTS', ''))
-        ))),
     ],
 ];

@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Services\SubmissionNotifier;
 
 class SubmissionController extends BaseApiController
 {
@@ -50,6 +51,8 @@ class SubmissionController extends BaseApiController
                 'data' => $validated['items'],
             ],
         ]);
+
+        app(SubmissionNotifier::class)->notify($submission, includeOfficers: true);
 
         return $this->jsonResponse($submission->load('form:id,name,slug'), 201);
     }

@@ -4,6 +4,7 @@ namespace Paparee\Rakaca;
 
 use Bale\Api\Http\Controllers\Api\BaseApiController;
 use Bale\Core\Services\MenuRegistry;
+use Bale\Samvada\Services\ContextRegistry;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -15,7 +16,10 @@ use Paparee\Rakaca\Commands\GeneratePersonHasServiceCommand;
 use Paparee\Rakaca\Commands\GenerateServiceCommand;
 use Paparee\Rakaca\Commands\GenerateUserSubmissionCommand;
 use Paparee\Rakaca\Commands\InstallRakacaCommand;
+use Paparee\Rakaca\Commands\NotifySlaCommand;
 use Paparee\Rakaca\Commands\PublishMigrationCommand;
+use Paparee\Rakaca\Commands\VerifyWhatsAppCommand;
+use Paparee\Rakaca\Samvada\SubmissionContextProvider;
 use Symfony\Component\Finder\Finder;
 
 class RakacaServiceProvider extends ServiceProvider
@@ -37,6 +41,8 @@ class RakacaServiceProvider extends ServiceProvider
             'command.rakaca:install' => InstallRakacaCommand::class,
             'command.rakaca:publish-migration' => PublishMigrationCommand::class,
             'command.rakaca:auto-cancel' => AutoCancelTicketsCommand::class,
+            'command.rakaca:notify-sla' => NotifySlaCommand::class,
+            'command.rakaca:verify-whatsapp' => VerifyWhatsAppCommand::class,
         ];
 
         foreach ($commands as $key => $class) {
@@ -44,6 +50,20 @@ class RakacaServiceProvider extends ServiceProvider
         }
 
         $this->commands(array_keys($commands));
+    }
+
+    /**
+     * Daftarkan konteks pengajuan ke panel "Terkait" Samvada bila package-nya ada.
+     */
+    protected function registerSamvadaContexts(): void
+    {
+        $this->app->booted(function () {
+            if (! $this->app->bound(ContextRegistry::class)) {
+                return;
+            }
+
+            $this->app->make(ContextRegistry::class)->register(new SubmissionContextProvider);
+        });
     }
 
     /**
@@ -75,6 +95,7 @@ class RakacaServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerApiScopes();
+        $this->registerSamvadaContexts();
 
         $this->app->booted(function () {
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
@@ -84,6 +105,7 @@ class RakacaServiceProvider extends ServiceProvider
             }
 
             Schedule::command('rakaca:auto-cancel')->everyTenMinutes();
+            Schedule::command('rakaca:notify-sla')->hourly();
 
             // menu-guest.php sudah didaftarkan otomatis oleh bale/core
             // (MenuRegistry::registerFromProvider), jadi jangan di-push manual lagi.

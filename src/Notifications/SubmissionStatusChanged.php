@@ -14,7 +14,10 @@ class SubmissionStatusChanged extends Notification implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public RakacaSubmission $submission) {}
+    public function __construct(
+        public RakacaSubmission $submission,
+        public bool $slaReminder = false,
+    ) {}
 
     public function via(object $notifiable): array
     {
@@ -31,6 +34,10 @@ class SubmissionStatusChanged extends Notification implements ShouldQueue
             'Status: '.($status?->label() ?? '-'),
             'Pemohon: '.($submission->user?->name ?? '-'),
         ];
+
+        if ($this->slaReminder) {
+            $lines[] = 'Pengingat SLA: tenggat '.$submission->sla_due_at?->format('d M Y H:i').'.';
+        }
 
         if ($status === SubmissionStatus::MenungguRevisi && filled($submission->response?->revise_note)) {
             $lines[] = 'Catatan: '.$submission->response->revise_note;
