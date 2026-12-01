@@ -177,21 +177,63 @@ it('mengelompokkan pengajuan per layanan dalam periode terpilih', function () {
     ]);
 });
 
-it('menghitung pengajuan per bulan dalam rentang terpilih', function () {
+it('menghitung pengajuan per tanggal dan mengisi tanggal kosong dengan nol', function () {
     $admin = overviewAdmin();
     $form = overviewForm(overviewService());
     $applicant = User::factory()->create();
 
     overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-01-05 10:00:00');
-    overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-01-20 10:00:00');
-    overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-02-02 10:00:00');
+    overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-01-05 14:00:00');
+    // Di luar rentang: tidak boleh ikut.
+    overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-01-06 10:00:00');
+
+    $daily = Livewire::withQueryParams([
+        'dari' => '2026-01-04',
+        'sampai' => '2026-01-06',
+    ])->actingAs($admin)->test(OverviewIndex::class)->viewData('daily');
+
+    expect($daily['data'])->toBe([0, 2, 1])
+        ->and($daily['labels'])->toHaveCount(3);
+});
+
+it('meringkas seri harian dan membandingkan dengan periode sebelumnya', function () {
+    $admin = overviewAdmin();
+    $form = overviewForm(overviewService());
+    $applicant = User::factory()->create();
+
+    // Periode 4 hari: 2026-01-04 s.d. 2026-01-07.
+    overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-01-05 10:00:00');
+    overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-01-05 14:00:00');
+    overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-01-06 10:00:00');
+    // Periode sebelumnya (2026-01-03): jadi pembanding.
+    overviewSubmission($form, $applicant, SubmissionStatus::Selesai, '2026-01-03 10:00:00');
 
     $component = Livewire::withQueryParams([
-        'dari' => '2026-01-01',
-        'sampai' => '2026-01-31',
+        'dari' => '2026-01-04',
+        'sampai' => '2026-01-07',
     ])->actingAs($admin)->test(OverviewIndex::class);
 
-    expect($component->viewData('monthly'))->toBe(['2026-01' => 2]);
+    $summary = $component->viewData('chartSummary');
+
+    expect($summary['total'])->toBe(3)
+        ->and($summary['avg'])->toBe(0.8)
+        ->and($summary['peakTotal'])->toBe(2)
+        ->and($summary['peakLabel'])->toBe($component->viewData('daily')['labels'][1])
+        ->and($summary['previousTotal'])->toBe(1)
+        ->and($summary['deltaPercent'])->toBe(200);
+});
+
+it('tidak menghitung persentase delta saat periode sebelumnya kosong', function () {
+    $admin = overviewAdmin();
+
+    $summary = Livewire::withQueryParams([
+        'dari' => '2026-01-04',
+        'sampai' => '2026-01-07',
+    ])->actingAs($admin)->test(OverviewIndex::class)->viewData('chartSummary');
+
+    expect($summary['total'])->toBe(0)
+        ->and($summary['peakLabel'])->toBeNull()
+        ->and($summary['deltaPercent'])->toBeNull();
 });
 
 it('memotong rentang lebih dari 90 hari lewat query string', function () {

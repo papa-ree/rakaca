@@ -1,5 +1,4 @@
 @php
-    use Illuminate\Support\Carbon;
     use Paparee\Rakaca\Enums\SubmissionStatus;
 
     // Class ditulis utuh, bukan dirakit: Tailwind hanya memindai string literal.
@@ -34,16 +33,18 @@
         ],
     ];
 
-    $monthLabels = array_keys($monthly);
-    $monthLabels = array_map(
-        fn (string $ym): string => Carbon::createFromFormat('Y-m', $ym)->locale('id')->translatedFormat('M Y'),
-        $monthLabels,
-    );
-
     $serviceLabels = $services->pluck('service')->all();
     $serviceTotals = $services->pluck('total')->map(fn ($total): int => (int) $total)->all();
+    $serviceGrandTotal = array_sum($serviceTotals);
 
     $pieColors = ['#0d9488', '#10b981', '#0ea5e9', '#f59e0b', '#f43f5e', '#8b5cf6', '#64748b'];
+
+    $delta = $chartSummary['deltaPercent'];
+    $deltaClass = $delta === null
+        ? 'bg-gray-50 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+        : ($delta >= 0
+            ? 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300'
+            : 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300');
 @endphp
 
 <div class="space-y-6">
@@ -265,9 +266,143 @@
         </div>
 
         {{-- ========== Grafik ========== --}}
-        <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
 
-            {{-- Pie: layanan dalam periode --}}
+            {{-- Line: pengajuan per tanggal (grafik utama) --}}
+            <div
+                class="rounded-xl border border-gray-100 bg-white shadow-sm dark:border-white/[0.06] dark:bg-gray-900 xl:col-span-2">
+                <div
+                    class="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 dark:border-white/[0.06] sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-600 shadow-md shadow-sky-500/25 dark:shadow-sky-500/20">
+                            <x-lucide-trending-up class="size-4 text-white" />
+                        </div>
+                        <div class="min-w-0">
+                            <h2 class="text-sm font-semibold text-gray-900 dark:text-white">
+                                {{ __('Pengajuan per Tanggal') }}
+                            </h2>
+                            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                {{ __('Jumlah pengajuan masuk per hari dalam periode terpilih.') }}
+                            </p>
+                        </div>
+                    </div>
+                    <span
+                        class="inline-flex shrink-0 items-center self-start rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:bg-sky-900/30 dark:text-sky-300 sm:self-auto">
+                        {{ $periodeLabel }}
+                    </span>
+                </div>
+
+                <div class="p-4 sm:p-5">
+                    @if ($chartSummary['total'] === 0)
+                        <div class="flex flex-col items-center justify-center py-10 text-center">
+                            <span
+                                class="flex size-12 items-center justify-center rounded-full bg-sky-50 text-sky-400 dark:bg-sky-900/20 dark:text-sky-500">
+                                <x-lucide-inbox class="size-6" />
+                            </span>
+                            <p class="mt-3 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                {{ __('Belum ada pengajuan pada periode ini.') }}
+                            </p>
+                            <p class="mt-1 max-w-sm text-xs text-gray-500 dark:text-gray-400">
+                                {{ __('Ubah rentang tanggal atau pilih preset lain untuk melihat periode yang punya data.') }}
+                            </p>
+                        </div>
+                    @else
+                        <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div
+                                class="rounded-lg border border-gray-100 bg-gray-50/60 p-3 dark:border-white/[0.06] dark:bg-gray-800/40">
+                                <p class="text-[11px] font-medium text-gray-500 dark:text-gray-400">{{ __('Total') }}</p>
+                                <p class="mt-1 text-xl font-bold tabular-nums text-gray-900 dark:text-white">
+                                    {{ number_format($chartSummary['total']) }}
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">{{ __('pengajuan') }}</p>
+                            </div>
+
+                            <div
+                                class="rounded-lg border border-gray-100 bg-gray-50/60 p-3 dark:border-white/[0.06] dark:bg-gray-800/40">
+                                <p class="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                    {{ __('Rata-rata/hari') }}</p>
+                                <p class="mt-1 text-xl font-bold tabular-nums text-gray-900 dark:text-white">
+                                    {{ number_format($chartSummary['avg'], 1, ',', '.') }}
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">
+                                    {{ __('dari :days hari', ['days' => $activeDays]) }}</p>
+                            </div>
+
+                            <div
+                                class="rounded-lg border border-gray-100 bg-gray-50/60 p-3 dark:border-white/[0.06] dark:bg-gray-800/40">
+                                <p class="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                    {{ __('Hari tersibuk') }}</p>
+                                <p class="mt-1 text-xl font-bold tabular-nums text-gray-900 dark:text-white">
+                                    {{ number_format($chartSummary['peakTotal']) }}
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">
+                                    {{ $chartSummary['peakLabel'] }}</p>
+                            </div>
+
+                            <div
+                                class="rounded-lg border border-gray-100 bg-gray-50/60 p-3 dark:border-white/[0.06] dark:bg-gray-800/40">
+                                <p class="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                    {{ __('Vs periode lalu') }}</p>
+                                <p class="mt-1">
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-bold tabular-nums {{ $deltaClass }}">
+                                        @if ($delta === null)
+                                            —
+                                        @else
+                                            <x-dynamic-component
+                                                :component="$delta >= 0 ? 'lucide-arrow-up-right' : 'lucide-arrow-down-right'"
+                                                class="size-3.5" />
+                                            {{ $delta > 0 ? '+' : '' }}{{ $delta }}%
+                                        @endif
+                                    </span>
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">
+                                    @if ($chartSummary['previousTotal'] > 0)
+                                        {{ __(':total pengajuan sebelumnya', ['total' => number_format($chartSummary['previousTotal'])]) }}
+                                    @else
+                                        {{ __('Tanpa pembanding') }}
+                                    @endif
+                                </p>
+                            </div>
+                        </div>
+
+                        {{-- Key per periode: chart hanya x-init, node harus diganti agar gambar ulang. --}}
+                        <div wire:key="chart-daily-{{ $dari }}-{{ $sampai }}">
+                            <x-core::chart type="line" :labels="$daily['labels']" :datasets="[[
+                                'label' => __('Pengajuan'),
+                                'data' => $daily['data'],
+                                'borderColor' => '#0d9488',
+                                'backgroundColor' => 'rgba(13, 148, 136, 0.12)',
+                                'borderWidth' => 2,
+                                'pointRadius' => 0,
+                                'pointHoverRadius' => 4,
+                                'pointBackgroundColor' => '#0d9488',
+                                'fill' => true,
+                                'tension' => 0.35,
+                            ]]" :options="[
+                                'interaction' => ['mode' => 'index', 'intersect' => false],
+                                'plugins' => [
+                                    'legend' => ['display' => false],
+                                    'tooltip' => ['displayColors' => false],
+                                ],
+                                'scales' => [
+                                    'x' => [
+                                        'grid' => ['display' => false],
+                                        'ticks' => ['maxTicksLimit' => 10, 'autoSkip' => true, 'maxRotation' => 0, 'font' => ['size' => 10]],
+                                    ],
+                                    'y' => [
+                                        'beginAtZero' => true,
+                                        'ticks' => ['precision' => 0, 'maxTicksLimit' => 5, 'font' => ['size' => 10]],
+                                    ],
+                                ],
+                            ]" />
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Doughnut: distribusi per layanan --}}
             <div class="rounded-xl border border-gray-100 bg-white shadow-sm dark:border-white/[0.06] dark:bg-gray-900">
                 <div
                     class="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 dark:border-white/[0.06] sm:flex-row sm:items-center sm:justify-between">
@@ -281,7 +416,7 @@
                                 {{ __('Pengajuan per Layanan') }}
                             </h2>
                             <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                                {{ __('Dalam periode terpilih.') }}
+                                {{ __('Distribusi volume per layanan.') }}
                             </p>
                         </div>
                     </div>
@@ -303,54 +438,46 @@
                             </p>
                         </div>
                     @else
-                        {{-- Key per periode: chart hanya x-init, node harus diganti agar gambar ulang. --}}
                         <div wire:key="chart-services-{{ $dari }}-{{ $sampai }}">
-                            <x-core::chart type="pie" :labels="$serviceLabels" :datasets="[[
-                                'data' => $serviceTotals,
-                                'backgroundColor' => array_slice($pieColors, 0, count($serviceTotals)),
-                                'borderWidth' => 0,
-                            ]]" />
+                            <div class="relative">
+                                <x-core::chart type="doughnut" :labels="$serviceLabels" :datasets="[[
+                                    'data' => $serviceTotals,
+                                    'backgroundColor' => array_slice($pieColors, 0, count($serviceTotals)),
+                                    'borderWidth' => 0,
+                                ]]" :options="[
+                                    'cutout' => '68%',
+                                    'plugins' => ['legend' => ['display' => false]],
+                                ]" />
+
+                                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                                    <span class="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">
+                                        {{ number_format($serviceGrandTotal) }}
+                                    </span>
+                                    <span class="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                        {{ __('Total pengajuan') }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <ul class="mt-4 space-y-2">
+                                @foreach ($services as $i => $row)
+                                    <li class="flex items-center gap-2 text-xs">
+                                        <span class="size-2.5 shrink-0 rounded-full"
+                                            style="background-color: {{ $pieColors[$i % count($pieColors)] }}"></span>
+                                        <span class="min-w-0 flex-1 truncate text-gray-600 dark:text-gray-300">
+                                            {{ $row->service }}
+                                        </span>
+                                        <span class="shrink-0 font-semibold tabular-nums text-gray-900 dark:text-white">
+                                            {{ number_format((int) $row->total) }}
+                                        </span>
+                                        <span class="w-10 shrink-0 text-right tabular-nums text-gray-400 dark:text-gray-500">
+                                            {{ $serviceGrandTotal > 0 ? (int) round((int) $row->total / $serviceGrandTotal * 100) : 0 }}%
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ul>
                         </div>
                     @endif
-                </div>
-            </div>
-
-            {{-- Line: per bulan dalam periode --}}
-            <div class="rounded-xl border border-gray-100 bg-white shadow-sm dark:border-white/[0.06] dark:bg-gray-900">
-                <div
-                    class="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 dark:border-white/[0.06] sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-600 shadow-md shadow-sky-500/25 dark:shadow-sky-500/20">
-                            <x-lucide-line-chart class="size-4 text-white" />
-                        </div>
-                        <div class="min-w-0">
-                            <h2 class="text-sm font-semibold text-gray-900 dark:text-white">
-                                {{ __('Pengajuan per Bulan') }}
-                            </h2>
-                            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                                {{ __('Dalam periode terpilih.') }}
-                            </p>
-                        </div>
-                    </div>
-                    <span
-                        class="inline-flex shrink-0 items-center self-start rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:bg-sky-900/30 dark:text-sky-300 sm:self-auto">
-                        {{ $periodeLabel }}
-                    </span>
-                </div>
-
-                <div class="p-4 sm:p-5">
-                    <div wire:key="chart-monthly-{{ $dari }}-{{ $sampai }}">
-                        <x-core::chart type="line" :labels="$monthLabels" :datasets="[[
-                            'label' => __('Pengajuan'),
-                            'data' => array_values($monthly),
-                            'borderColor' => '#0d9488',
-                            'backgroundColor' => 'rgba(13, 148, 136, 0.15)',
-                            'pointBackgroundColor' => '#0d9488',
-                            'fill' => true,
-                            'tension' => 0.35,
-                        ]]" />
-                    </div>
                 </div>
             </div>
         </div>

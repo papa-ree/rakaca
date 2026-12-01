@@ -80,6 +80,7 @@ class Index extends Component
     public function render()
     {
         $period = $this->period();
+        $daily = $this->daily($period);
 
         return view('rakaca::livewire.pages.landlord.overview.index', [
             'period' => $period,
@@ -96,7 +97,8 @@ class Index extends Component
                 ->limit(8)
                 ->get(),
             'services' => $this->perService($period),
-            'monthly' => $this->monthly($period),
+            'daily' => $daily,
+            'chartSummary' => $this->chartSummary($period, $daily),
         ]);
     }
 
@@ -175,28 +177,60 @@ class Index extends Component
     }
 
     /**
-     * Pengajuan per bulan dalam periode terpilih. Dihitung per bulan
-     * (maksimal 4 query) supaya tidak bergantung pada fungsi tanggal
-     * yang berbeda antara MySQL dan SQLite.
+     * Pengajuan per tanggal dalam periode terpilih. Sumbu-X dirender penuh
+     * (tanggal kosong = 0): kalau hanya tanggal yang punya baris yang muncul,
+     * jeda aktivitas terbaca sebagai tren stabil.
      *
-     * @return array<string, int> key `Y-m`, bulan kosong tetap ada
+     * `DATE()` dikenal MySQL maupun SQLite; `DATE_FORMAT()`/`strftime()` tidak.
+     *
+     * @return array{labels: array<int, string>, data: array<int, int>}
      */
-    protected function monthly(OverviewPeriod $period): array
+    protected function daily(OverviewPeriod $period): array
     {
-        $counts = [];
-        $cursor = $period->start->copy()->startOfMonth();
+        $counts = RakacaSubmission::query()
+            ->whereBetween('created_at', [$period->start, $period->end])
+            ->selectRaw('DATE(created_at) as hari, count(*) as total')
+            ->groupByRaw('DATE(created_at)')
+            ->pluck('total', 'hari');
 
-        while ($cursor->lessThanOrEqualTo($period->end)) {
-            $from = $cursor->copy()->max($period->start);
-            $to = $cursor->copy()->endOfMonth()->min($period->end);
+        $labels = [];
+        $data = [];
 
-            $counts[$cursor->format('Y-m')] = RakacaSubmission::query()
-                ->whereBetween('created_at', [$from, $to])
-                ->count();
-
-            $cursor->addMonthNoOverflow();
+        for ($day = $period->start->copy()->startOfDay(); $day->lessThanOrEqualTo($period->end); $day->addDay()) {
+            $labels[] = $day->locale('id')->translatedFormat('d M');
+            $data[] = (int) ($counts[$day->format('Y-m-d')] ?? 0);
         }
 
-        return $counts;
+        return ['labels' => $labels, 'data' => $data];
+    }
+
+    /**
+     * Ringkasan seri harian + pembanding periode sebelumnya yang sama panjang.
+     *
+     * @param  array{labels: array<int, string>, data: array<int, int>}  $daily
+     * @return array{total: int, avg: float, peakLabel: ?string, peakTotal: int, previousTotal: int, deltaPercent: ?int}
+     */
+    protected function chartSummary(OverviewPeriod $period, array $daily): array
+    {
+        $total = array_sum($daily['data']);
+        $peak = $total > 0 ? array_search(max($daily['data']), $daily['data'], true) : null;
+
+        $days = $period->days();
+        $previousEnd = $period->start->copy()->subDay()->endOfDay();
+        $previousStart = $previousEnd->copy()->subDays($days - 1)->startOfDay();
+        $previousTotal = RakacaSubmission::query()
+            ->whereBetween('created_at', [$previousStart, $previousEnd])
+            ->count();
+
+        return [
+            'total' => $total,
+            'avg' => round($total / max(1, $days), 1),
+            'peakLabel' => $peak === null ? null : $daily['labels'][$peak],
+            'peakTotal' => $peak === null ? 0 : $daily['data'][$peak],
+            'previousTotal' => $previousTotal,
+            'deltaPercent' => $previousTotal > 0
+                ? (int) round(($total - $previousTotal) / $previousTotal * 100)
+                : null,
+        ];
     }
 }
