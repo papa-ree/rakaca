@@ -15,9 +15,9 @@
 
         {{-- Main Form — full width on mobile, 2/3 on desktop --}}
         <div class="lg:col-span-2">
-            <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-md overflow-hidden">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-md">
                 {{-- Header --}}
-                <div class="p-6 border-b border-gray-100 dark:border-gray-700 bg-linear-to-r from-indigo-50/50 to-purple-50/50 dark:from-indigo-900/10 dark:to-purple-900/10">
+                <div class="p-6 rounded-t-2xl border-b border-gray-100 dark:border-gray-700 bg-linear-to-r from-indigo-50/50 to-purple-50/50 dark:from-indigo-900/10 dark:to-purple-900/10">
                     <div class="flex items-start gap-3.5">
                         <div class="hidden sm:flex p-3 bg-linear-to-br from-indigo-500 to-purple-600 rounded-xl shadow-lg shrink-0">
                             <x-lucide-file-text class="w-6 h-6 text-white" />
@@ -71,6 +71,18 @@
                     <div class="rounded-xl bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-700 p-3.5 flex items-start gap-2.5">
                         <x-lucide-shield-check class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <p class="text-xs leading-relaxed text-gray-600 dark:text-gray-400">{{ __('Data Anda terenkripsi. Status awal') }} <span class="font-semibold text-gray-900 dark:text-white">{{ __('Pending') }}</span> — {{ __('akan tampil di Overview & History.') }}</p>
+                    </div>
+
+                    <div class="flex flex-col gap-2 border-t border-gray-100 pt-4 dark:border-gray-700">
+                        <p class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                            <x-lucide-headphones class="w-4 h-4 shrink-0 text-gray-400 dark:text-gray-500" />
+                            {{ __('Butuh bantuan mengisi formulir?') }}
+                        </p>
+                        <a href="https://wa.me/{{ config('rakaca.support_whatsapp') }}" target="_blank" rel="noopener"
+                            class="inline-flex items-center gap-1 text-sm font-semibold text-purple-600 hover:underline dark:text-purple-400">
+                            {{ __('Hubungi support') }}
+                            <x-lucide-external-link class="w-3.5 h-3.5" />
+                        </a>
                     </div>
                 </div>
             </div>

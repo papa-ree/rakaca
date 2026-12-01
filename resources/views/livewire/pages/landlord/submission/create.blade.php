@@ -8,9 +8,9 @@
         {{-- Main --}}
         <div class="lg:col-span-2">
             <div
-                class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-md overflow-hidden">
+                class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-md">
                 <div
-                    class="p-6 border-b border-gray-100 dark:border-gray-700 bg-linear-to-r from-teal-50/60 to-emerald-50/60 dark:from-teal-900/10 dark:to-emerald-900/10">
+                    class="p-6 rounded-t-2xl border-b border-gray-100 dark:border-gray-700 bg-linear-to-r from-teal-50/60 to-emerald-50/60 dark:from-teal-900/10 dark:to-emerald-900/10">
                     <div class="flex items-start gap-3.5">
                         <div
                             class="hidden sm:flex p-3 bg-linear-to-br from-teal-500 to-emerald-600 rounded-xl shadow-lg shrink-0">
