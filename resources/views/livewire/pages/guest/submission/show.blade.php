@@ -94,10 +94,10 @@
                             <div class="grid gap-2.5">
                                 @foreach($submission->uploads as $up)
                                     <a href="{{ \Paparee\Rakaca\Support\SubmissionStorage::url($up->file_path) }}" target="_blank"
-                                        class="flex items-center justify-between gap-3 p-3 bg-amber-50/50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-800/20 hover:border-purple-300 dark:hover:border-purple-700 transition">
+                                        class="flex min-w-0 items-center justify-between gap-3 p-3 bg-amber-50/50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-800/20 hover:border-purple-300 dark:hover:border-purple-700 transition">
                                         <span class="flex items-center gap-2.5 min-w-0">
                                             <x-lucide-file-text class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                                            <span class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ $up->original_name }}</span>
+                                            <span class="text-sm font-medium text-gray-900 dark:text-white truncate" title="{{ $up->original_name }}">{{ $up->original_name }}</span>
                                         </span>
                                         <span class="text-xs text-gray-500 dark:text-gray-400 shrink-0 font-mono">{{ number_format($up->size / 1024, 1) }} KB</span>
                                     </a>

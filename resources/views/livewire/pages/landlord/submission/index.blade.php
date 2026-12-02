@@ -24,21 +24,18 @@
     <livewire:core-shared-components::data-table
         model="Paparee\Rakaca\Models\RakacaSubmission"
         rowView="rakaca::livewire.pages.landlord.submission.section.submission-row"
+        cardView="rakaca::livewire.pages.landlord.submission.section.submission-card"
         :columns="[
             [
                 'key'      => 'code',
-                'label'    => __('Pengajuan'),
-                'sortable' => true,
-            ],
-            [
-                'key'      => 'nip',
-                'label'    => __('NIP'),
+                'label'    => __('Pemohon'),
                 'sortable' => false,
             ],
             [
                 'key'      => 'form.service.name',
                 'label'    => __('Layanan'),
                 'sortable' => false,
+                'hidden'   => 'lg',
             ],
             [
                 'key'      => 'status',
@@ -49,6 +46,7 @@
                 'key'      => 'sla_due_at',
                 'label'    => __('SLA'),
                 'sortable' => true,
+                'hidden'   => 'xl',
             ],
             [
                 'key'      => 'created_at',
@@ -59,10 +57,12 @@
                 'key'      => 'actions',
                 'label'    => '',
                 'sortable' => false,
+                'class'    => 'w-px',
             ],
         ]"
         :with="['form.service', 'user', 'uploads', 'response']"
-        :searchable="['code', 'status']"
+        searchUsing="Paparee\Rakaca\Models\RakacaSubmission::searchFor"
+        searchPlaceholder="{{ __('Cari kode, status, atau nama pemohon…') }}"
         sortField="created_at"
         sortDirection="desc"
         :perPage="20"

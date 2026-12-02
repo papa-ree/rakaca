@@ -221,6 +221,29 @@ class Detail extends Component
             && app(ApplicantWhatsAppService::class)->isVerified($this->submission->user);
     }
 
+    /**
+     * Status verifikasi WhatsApp nomor profil pemohon.
+     *
+     * `null` = nomor profil kosong (badge tidak ditampilkan).
+     *
+     * @return 'unchecked'|'verified'|'unverified'|null
+     */
+    public function getWhatsappStatusProperty(): ?string
+    {
+        $service = app(ApplicantWhatsAppService::class);
+        $user = $this->submission->user;
+
+        if ($service->phone($user) === null) {
+            return null;
+        }
+
+        if ($service->needsVerification($user)) {
+            return 'unchecked';
+        }
+
+        return $service->isVerified($user) ? 'verified' : 'unverified';
+    }
+
     public function openChat(): void
     {
         if (! $this->canChat) {

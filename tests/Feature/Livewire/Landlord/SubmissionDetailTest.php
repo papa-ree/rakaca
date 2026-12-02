@@ -3,10 +3,13 @@
 namespace Paparee\Rakaca\Tests\Feature\Livewire\Landlord;
 
 use App\Models\User;
+use Bale\Core\Models\UserProfile;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Submission\Detail;
+use Paparee\Rakaca\Models\ApplicantVerification;
 use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Models\RakacaService;
 use Paparee\Rakaca\Models\RakacaSubmission;
@@ -41,6 +44,61 @@ function landlordDetailFixture(): RakacaSubmission
         'items' => [],
     ]);
 }
+
+it('menampilkan badge verifikasi WhatsApp sesuai state', function () {
+    Permission::firstOrCreate(['name' => 'submission.read', 'guard_name' => 'web']);
+
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('submission.read');
+    $this->actingAs($admin);
+
+    $submission = landlordDetailFixture();
+
+    UserProfile::create([
+        'user_uuid' => $submission->user_uuid,
+        'phone' => '081234567890',
+    ]);
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->assertSee('Belum dicek');
+
+    ApplicantVerification::create([
+        'user_uuid' => $submission->user_uuid,
+        'phone' => '6281234567890',
+        'is_on_whatsapp' => true,
+        'checked_at' => now(),
+    ]);
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->assertSee('WhatsApp terverifikasi');
+
+    ApplicantVerification::query()->update(['is_on_whatsapp' => false]);
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->assertSee('Belum terverifikasi');
+});
+
+it('menampilkan tombol chat pemohon saat samvada tersedia', function () {
+    Route::get('/samvada/inbox', fn () => '')->name('samvada.inbox');
+
+    foreach (['submission.read', 'samvada.read'] as $perm) {
+        Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
+    }
+
+    $admin = User::factory()->create();
+    $admin->givePermissionTo(['submission.read', 'samvada.read']);
+    $this->actingAs($admin);
+
+    $submission = landlordDetailFixture();
+
+    UserProfile::create([
+        'user_uuid' => $submission->user_uuid,
+        'phone' => '081234567890',
+    ]);
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->assertSee('Chat Pemohon');
+});
 
 it('reject mengharuskan rejection_reason minimal 10 karakter', function () {
     foreach (['submission.read', 'submission.update'] as $perm) {

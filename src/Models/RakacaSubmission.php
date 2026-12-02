@@ -3,14 +3,17 @@
 namespace Paparee\Rakaca\Models;
 
 use App\Models\User;
+use Bale\Core\Support\Sanitize;
 use Bale\Core\Traits\LogsActivity;
 use Bale\Samvada\Services\ConversationService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Crypt;
 use Paparee\Rakaca\Casts\SubmissionStatusCast;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Services\ApplicantWhatsAppService;
@@ -127,6 +130,45 @@ class RakacaSubmission extends Model
     public function getStatusLabelAttribute(): string
     {
         return $this->status?->label() ?? 'Unknown';
+    }
+
+    /** Nama pemohon: akun user dulu, lalu isian formulir. */
+    public function getApplicantNameAttribute(): string
+    {
+        $name = $this->user?->name
+            ?? $this->items['data']['nama_lengkap']
+            ?? $this->items['data']['nama']
+            ?? $this->items['data']['name']
+            ?? '-';
+
+        return Sanitize::text((string) $name);
+    }
+
+    /** NIP disimpan terenkripsi; data lama bisa berisi teks biasa. */
+    public function getApplicantNipAttribute(): string
+    {
+        $raw = $this->items['data']['nip']
+            ?? $this->items['data']['NIP']
+            ?? $this->items['data']['nip_lengkap']
+            ?? '-';
+
+        try {
+            $raw = Crypt::decryptString($raw);
+        } catch (\Throwable) {
+            // Bukan ciphertext: pakai nilai apa adanya.
+        }
+
+        return Sanitize::text((string) $raw);
+    }
+
+    /** Pencarian daftar: kode, status, dan nama pemohon. */
+    public static function searchFor(Builder $builder, string $query, array $searchable = []): void
+    {
+        $builder->where(function (Builder $q) use ($query) {
+            $q->where('code', 'like', "%{$query}%")
+                ->orWhere('status', 'like', "%{$query}%")
+                ->orWhereHas('user', fn (Builder $user) => $user->where('name', 'like', "%{$query}%"));
+        });
     }
 
     /**

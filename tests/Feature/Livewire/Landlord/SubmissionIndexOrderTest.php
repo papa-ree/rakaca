@@ -58,3 +58,64 @@ it('menampilkan pengajuan terbaru lebih dulu', function () {
         ->assertSeeHtml('dark:bg-amber-900/20')
         ->assertSeeHtml('dark:bg-gray-700');
 });
+
+it('mencari pengajuan berdasarkan kode, status, dan nama pemohon', function () {
+    Permission::firstOrCreate(['name' => 'submission.read', 'guard_name' => 'web']);
+
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Layanan Cari',
+        'slug' => 'layanan-cari',
+        'actived' => true,
+    ]);
+
+    $form = Form::create([
+        'id' => (string) Str::uuid(),
+        'rakaca_service_id' => $service->id,
+        'name' => 'Form Cari',
+        'slug' => 'form-cari',
+        'meta' => ['fields' => []],
+        'response_form_schema' => [],
+        'actived' => true,
+    ]);
+
+    $siti = User::factory()->create(['name' => 'Siti Aminah']);
+    $budi = User::factory()->create(['name' => 'Budi Santoso']);
+
+    foreach ([[$siti, 'CARI-NAMA'], [$budi, 'CARI-LAIN']] as [$user, $code]) {
+        RakacaSubmission::create([
+            'user_uuid' => $user->uuid,
+            'rakaca_form_id' => $form->id,
+            'code' => $code,
+            'status' => SubmissionStatus::SiapDireview,
+            'items' => [],
+        ]);
+    }
+
+    $builder = RakacaSubmission::query();
+    RakacaSubmission::searchFor($builder, 'Aminah');
+    expect($builder->pluck('code')->all())->toBe(['CARI-NAMA']);
+
+    $builder = RakacaSubmission::query();
+    RakacaSubmission::searchFor($builder, 'CARI-LAIN');
+    expect($builder->pluck('code')->all())->toBe(['CARI-LAIN']);
+});
+
+it('membaca nama dan NIP pemohon dari user atau isian formulir', function () {
+    $user = User::factory()->create(['name' => 'Pemohon Akun']);
+
+    $fromUser = new RakacaSubmission(['user_uuid' => $user->uuid, 'items' => ['data' => []]]);
+    $fromUser->setRelation('user', $user);
+
+    expect($fromUser->applicant_name)->toBe('Pemohon Akun')
+        ->and($fromUser->applicant_nip)->toBe('-');
+
+    $fromItems = new RakacaSubmission(['items' => ['data' => [
+        'nama_lengkap' => 'Pemohon Formulir',
+        'nip' => '1987654321',
+    ]]]);
+    $fromItems->setRelation('user', null);
+
+    expect($fromItems->applicant_name)->toBe('Pemohon Formulir')
+        ->and($fromItems->applicant_nip)->toBe('1987654321');
+});

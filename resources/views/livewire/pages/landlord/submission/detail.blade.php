@@ -5,8 +5,8 @@
 
     <div class="mt-6 max-w-5xl mx-auto">
         <x-core::page-header :title="__('Detail Pengajuan')" :subtitle="__('Kode: ').$submission->code">
-            <x-slot name="actions">
-                @if($this->chatVisible)
+            <x-slot name="action">
+                @if ($this->chatVisible)
                     <x-core::button
                         type="button"
                         variant="success"
@@ -71,6 +71,23 @@
                         <div>
                             <p class="text-xs text-gray-500 uppercase tracking-wide">{{ __('No. HP') }}</p>
                             <p class="font-mono text-sm text-gray-900 dark:text-white">{{ $submission->user?->profile?->phone ?? '-' }}</p>
+
+                            @if ($this->whatsappStatus === 'verified')
+                                <span class="mt-1.5 inline-flex items-center gap-1 rounded-md border border-teal-100 bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700 dark:border-teal-800/40 dark:bg-teal-900/20 dark:text-teal-300">
+                                    <x-lucide-badge-check class="size-3" />
+                                    {{ __('WhatsApp terverifikasi') }}
+                                </span>
+                            @elseif ($this->whatsappStatus === 'unverified')
+                                <span class="mt-1.5 inline-flex items-center gap-1 rounded-md border border-rose-100 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800/40 dark:bg-rose-900/20 dark:text-rose-400">
+                                    <x-lucide-shield-alert class="size-3" />
+                                    {{ __('Belum terverifikasi') }}
+                                </span>
+                            @elseif ($this->whatsappStatus === 'unchecked')
+                                <span class="mt-1.5 inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                                    <x-lucide-circle-help class="size-3" />
+                                    {{ __('Belum dicek') }}
+                                </span>
+                            @endif
                         </div>
                         <div>
                             <p class="text-xs text-gray-500 uppercase tracking-wide">{{ __('NIP') }}</p>
@@ -151,9 +168,9 @@
                     @else
                         <div class="grid gap-3">
                             @foreach($submission->uploads as $up)
-                                <div class="flex items-center justify-between p-3 bg-amber-50/50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-800/20">
+                                <div class="flex min-w-0 items-center justify-between p-3 bg-amber-50/50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-800/20">
                                     <div class="min-w-0">
-                                        <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ $up->original_name }}</p>
+                                        <p class="text-sm font-medium text-gray-900 dark:text-white truncate" title="{{ $up->original_name }}">{{ $up->original_name }}</p>
                                         <p class="text-xs text-gray-500 dark:text-gray-400">{{ number_format($up->size/1024, 1) }} KB · {{ $up->mime_type }} · {{ $up->created_at->format('d M Y H:i') }}</p>
                                     </div>
                                     <a href="{{ \Paparee\Rakaca\Support\SubmissionStorage::url($up->file_path) }}" target="_blank" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800/40 rounded-lg hover:bg-indigo-50 dark:hover:bg-slate-700">
