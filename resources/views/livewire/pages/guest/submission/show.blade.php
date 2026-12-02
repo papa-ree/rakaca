@@ -61,6 +61,7 @@
                             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 @if($submission->form && $submission->form->meta && isset($submission->form->meta['fields']))
                                     @foreach($submission->form->meta['fields'] as $field)
+                                        @continue(($field['type'] ?? 'string') === 'information')
                                         <div class="p-3.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl border border-gray-100 dark:border-gray-700/80">
                                             <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1">{{ $field['label'] }}</dt>
                                             <dd class="text-sm font-medium text-gray-900 dark:text-white break-words">

@@ -117,6 +117,22 @@ it('membatasi hasil pencarian ke tiga surat terbaru', function () {
         ->and($results[1]['tanggal_naskah'])->toStartWith('2025-01-01');
 });
 
+it('mengosongkan state surat saat sumber diganti ke unggah', function () {
+    srikandiNaskah('400.4/KH/4/2026', '2026-05-10');
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(Create::class)
+        ->set('form_id', srikandiForm()->id)
+        ->set('source', 'srikandi')
+        ->set('nomor_naskah', '400.4/KH/4/2026')
+        ->call('cariSurat')
+        ->assertCount('suratResults', 1)
+        ->assertSee('Surat dari Srikandi butuh waktu diproses.')
+        ->call('pilihUpload')
+        ->assertSet('suratResults', [])
+        ->assertSet('suratError', '');
+});
+
 it('menyimpan salinan surat dan langsung siap direview tanpa berkas', function () {
     Storage::fake('public');
     Storage::fake('local');

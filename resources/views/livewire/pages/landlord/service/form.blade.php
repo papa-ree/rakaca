@@ -35,8 +35,9 @@
                             {{-- Name --}}
                             <div>
                                 <x-core::label for="name" :value="__('Service Name')" />
-                                <x-core::input id="name" type="text" class="block w-full mt-1" wire:model.live="name"
-                                    x-model="serviceName" required placeholder="e.g. Internet Desa" />
+                                <x-core::input id="name" type="text" class="block w-full mt-1" wire:model="name"
+                                    x-model="serviceName" x-on:input="$nextTick(() => serviceSlug = $refs.slugField.value)"
+                                    required placeholder="e.g. Internet Desa" />
                                 <x-core::input-error for="name" class="mt-2" />
                             </div>
 
@@ -44,7 +45,7 @@
                             <div>
                                 <x-core::label for="slug" :value="__('Slug')" />
                                 <x-core::input id="slug" type="text" class="block w-full mt-1" wire:model="slug"
-                                    x-model="serviceSlug" x-slug="serviceName" required placeholder="internet-desa" />
+                                    x-model="serviceSlug" x-ref="slugField" x-slug.lazy="serviceName" required placeholder="internet-desa" />
                                 <p class="mt-1 text-[10px] text-gray-500 dark:text-gray-500 uppercase tracking-wider">
                                     {{ $isEdit ? __('Unique identifier for the service') : __('Auto-generated from service name') }}
                                 </p>

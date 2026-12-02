@@ -66,6 +66,10 @@ class Detail extends Component
 
                 $fieldRequired = (bool) ($field['required'] ?? false);
 
+                if (($field['type'] ?? 'string') === 'information') {
+                    continue;
+                }
+
                 if (! $fieldRequired) {
                     $rules["resolution.{$key}"] = 'nullable';
 

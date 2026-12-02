@@ -101,7 +101,7 @@ it('berhasil membuat form dengan field string dan select options', function () {
         ->and($form->meta['fields'][1]['options'])->toBe(['Option A', 'Option B', 'Option C']);
 });
 
-it('berhasil membuat form dengan 8 tipe field', function () {
+it('berhasil membuat form dengan 9 tipe field', function () {
     $service = RakacaService::create([
         'id' => (string) Str::uuid(),
         'name' => 'Service 8',
@@ -119,6 +119,7 @@ it('berhasil membuat form dengan 8 tipe field', function () {
         ['key' => 'f_checkbox', 'label' => 'F Checkbox', 'type' => 'checkbox', 'required' => false, 'placeholder' => '', 'options' => [], 'order' => 6],
         ['key' => 'f_date', 'label' => 'F Date', 'type' => 'date', 'required' => false, 'placeholder' => '', 'options' => [], 'order' => 7],
         ['key' => 'f_file', 'label' => 'F File', 'type' => 'file', 'required' => false, 'placeholder' => '', 'options' => [], 'order' => 8],
+        ['key' => 'f_information', 'label' => 'F Information', 'type' => 'information', 'required' => false, 'placeholder' => '', 'options' => [], 'order' => 9],
     ];
 
     Livewire::actingAs($user)
@@ -131,7 +132,7 @@ it('berhasil membuat form dengan 8 tipe field', function () {
         ->assertHasNoErrors();
 
     $form = FormModel::where('slug', 'form-8-types')->first();
-    expect($form->meta['fields'])->toHaveCount(8);
+    expect($form->meta['fields'])->toHaveCount(9);
 });
 
 it('berhasil mengupdate form', function () {

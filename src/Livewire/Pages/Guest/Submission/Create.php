@@ -105,6 +105,10 @@ class Create extends Component
         if ($this->selectedForm && $this->selectedForm->meta && isset($this->selectedForm->meta['fields'])) {
             $this->items = [];
             foreach ($this->selectedForm->meta['fields'] as $field) {
+                if (($field['type'] ?? 'string') === 'information') {
+                    continue;
+                }
+
                 $this->items[$field['key']] = $field['type'] === 'checkbox' ? false : '';
             }
         }
@@ -190,6 +194,10 @@ class Create extends Component
             foreach ($this->selectedForm->meta['fields'] as $field) {
                 $type = $field['type'] ?? 'string';
                 $required = $field['required'] ?? false;
+
+                if ($type === 'information') {
+                    continue;
+                }
 
                 if ($type === 'file') {
                     // Surat Srikandi sudah mewakili berkas, jadi field file tidak diminta.

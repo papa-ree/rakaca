@@ -29,6 +29,19 @@
 
                             <div class="space-y-4 sm:space-y-5">
                                 @foreach ($selectedForm->meta['fields'] as $field)
+                                    @if (($field['type'] ?? 'string') === 'information')
+                                        <div class="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-800/40 dark:bg-indigo-900/10">
+                                            <x-lucide-info class="mt-0.5 size-4 shrink-0 text-indigo-600 dark:text-indigo-300" />
+                                            <div class="min-w-0">
+                                                <p class="text-sm font-semibold leading-relaxed text-indigo-900 dark:text-indigo-200">{{ __($field['label']) }}</p>
+                                                @if(!empty($field['placeholder']))
+                                                    <p class="mt-0.5 text-xs leading-relaxed text-indigo-900/80 dark:text-indigo-200/80">{{ __($field['placeholder']) }}</p>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        @continue
+                                    @endif
+
                                     <div class="space-y-1.5">
                                         <x-core::label :for="'items_' . $field['key']" class="text-sm font-medium">
                                             {{ __($field['label']) }}
@@ -156,6 +169,13 @@
                                 <x-core::input-error for="source" class="mt-1" />
 
                                 <div x-show="mode === 'srikandi'" class="space-y-3 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+                                        <div class="flex items-start gap-2.5 rounded-lg border border-purple-100 bg-purple-50/60 p-3 dark:border-purple-800/40 dark:bg-purple-900/10">
+                                            <x-lucide-clock class="mt-0.5 size-4 shrink-0 text-purple-600 dark:text-purple-300" />
+                                            <p class="text-xs leading-relaxed text-purple-900 dark:text-purple-200">
+                                                {{ __('Surat dari Srikandi butuh waktu diproses. Jika baru mengirim, tunggu sebentar dulu. Atau pilih Unggah Berkas Sendiri.') }}
+                                            </p>
+                                        </div>
+
                                         <x-core::label for="nomor_naskah" class="text-sm font-medium">
                                             {{ __('Nomor Naskah') }} <span class="text-red-500">*</span>
                                         </x-core::label>

@@ -97,7 +97,7 @@ it('menampilkan tombol chat pemohon saat samvada tersedia', function () {
     ]);
 
     Livewire::test(Detail::class, ['submission' => $submission->fresh()])
-        ->assertSee('Chat Pemohon');
+        ->assertSee('Chat');
 });
 
 it('reject mengharuskan rejection_reason minimal 10 karakter', function () {

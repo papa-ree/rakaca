@@ -10,6 +10,18 @@
         @foreach ($schema as $field)
             @php $fieldKey = $field['key'] ?? ''; @endphp
             @if(!$fieldKey) @continue @endif
+            @if (($field['type'] ?? 'string') === 'information')
+                <div class="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-800/40 dark:bg-indigo-900/10">
+                    <x-lucide-info class="mt-0.5 size-4 shrink-0 text-indigo-600 dark:text-indigo-300" />
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold leading-relaxed text-indigo-900 dark:text-indigo-200">{{ __($field['label'] ?? $fieldKey) }}</p>
+                        @if(!empty($field['placeholder']))
+                            <p class="mt-0.5 text-xs leading-relaxed text-indigo-900/80 dark:text-indigo-200/80">{{ __($field['placeholder']) }}</p>
+                        @endif
+                    </div>
+                </div>
+                @continue
+            @endif
             <div class="space-y-1.5">
                 <x-core::label for="res_{{ $fieldKey }}" :value="__($field['label'] ?? $fieldKey)" class="text-sm font-medium" />
 

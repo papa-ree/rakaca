@@ -144,13 +144,18 @@ class RakacaSubmission extends Model
         return Sanitize::text((string) $name);
     }
 
-    /** NIP disimpan terenkripsi; data lama bisa berisi teks biasa. */
+    /** Isian formulir bisa terenkripsi; NIP akun (users.nip) dipakai bila isian kosong. */
     public function getApplicantNipAttribute(): string
     {
         $raw = $this->items['data']['nip']
             ?? $this->items['data']['NIP']
             ?? $this->items['data']['nip_lengkap']
-            ?? '-';
+            ?? null;
+        $raw = blank($raw) ? $this->user?->nip : $raw;
+
+        if (blank($raw)) {
+            return '-';
+        }
 
         try {
             $raw = Crypt::decryptString($raw);

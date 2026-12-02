@@ -102,13 +102,13 @@ it('mencari pengajuan berdasarkan kode, status, dan nama pemohon', function () {
 });
 
 it('membaca nama dan NIP pemohon dari user atau isian formulir', function () {
-    $user = User::factory()->create(['name' => 'Pemohon Akun']);
+    $user = User::factory()->create(['name' => 'Pemohon Akun', 'nip' => '199103312020121002']);
 
     $fromUser = new RakacaSubmission(['user_uuid' => $user->uuid, 'items' => ['data' => []]]);
     $fromUser->setRelation('user', $user);
 
     expect($fromUser->applicant_name)->toBe('Pemohon Akun')
-        ->and($fromUser->applicant_nip)->toBe('-');
+        ->and($fromUser->applicant_nip)->toBe('199103312020121002');
 
     $fromItems = new RakacaSubmission(['items' => ['data' => [
         'nama_lengkap' => 'Pemohon Formulir',
@@ -118,4 +118,9 @@ it('membaca nama dan NIP pemohon dari user atau isian formulir', function () {
 
     expect($fromItems->applicant_name)->toBe('Pemohon Formulir')
         ->and($fromItems->applicant_nip)->toBe('1987654321');
+
+    $withoutUser = new RakacaSubmission(['items' => ['data' => []]]);
+    $withoutUser->setRelation('user', null);
+
+    expect($withoutUser->applicant_nip)->toBe('-');
 });

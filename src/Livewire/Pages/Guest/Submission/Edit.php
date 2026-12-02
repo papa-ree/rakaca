@@ -65,6 +65,10 @@ class Edit extends Component
                 $type = $field['type'] ?? 'string';
                 $required = $field['required'] ?? false;
 
+                if ($type === 'information') {
+                    continue;
+                }
+
                 if ($type === 'file') {
                     // Surat Srikandi sudah mewakili berkas, jadi field file tidak diminta.
                     if ($this->surat) {

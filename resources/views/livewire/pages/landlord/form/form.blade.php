@@ -74,7 +74,7 @@
 
             {{-- Main Content --}}
             <div
-                class="flex-1 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-xl overflow-hidden">
+                class="flex-1 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-xl">
 
                 {{-- ==================== BUILDER TAB ==================== --}}
                 <div x-show="activeTab === 'builder'" x-transition:enter="transition ease-out duration-200"
@@ -239,7 +239,8 @@
                                                         { label: 'Select', value: 'select' },
                                                         { label: 'Checkbox', value: 'checkbox' },
                                                         { label: 'Date', value: 'date' },
-                                                        { label: 'File', value: 'file' }
+                                                        { label: 'File', value: 'file' },
+                                                        { label: 'Information', value: 'information' }
                                                     ],
                                                     get selectedLabel() {
                                                         const found = this.types.find(t => t.value === fields[index].type);
@@ -296,7 +297,7 @@
                                             </div>
 
                                             {{-- Required --}}
-                                            <div class="flex items-center gap-2 mt-6">
+                                            <div class="flex items-center gap-2 mt-6" x-show="fields[index].type !== 'information'">
                                                 <label class="relative inline-flex items-center cursor-pointer">
                                                     <x-core::checkbox x-model="fields[index].required" />
                                                     <span
@@ -320,7 +321,7 @@
                                                     <div class="flex items-center gap-2 mb-1.5">
                                                         <input type="text" x-model="fields[index].options[optIndex]"
                                                             placeholder="e.g. Option A"
-                                                            class="block w-full py-2 px-3 text-sm bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500" />
+                                                            class="block w-full py-2 px-3 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500" />
                                                         <button type="button"
                                                             @click="$wire.call('removeOption', index, optIndex)"
                                                             class="shrink-0 p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors">
@@ -333,8 +334,16 @@
                                                     {{ __('Belum ada opsi. Klik Add untuk menambah.') }}</p>
                                             </div>
 
+                                            {{-- Information text --}}
+                                            <div class="mt-3" x-show="fields[index].type === 'information'">
+                                                <x-core::label :value="__('Information Text')" />
+                                                <x-core::textarea class="block w-full mt-1" rows="2"
+                                                    x-model="fields[index].placeholder"
+                                                    placeholder="e.g. Bawa berkas asli saat pengambilan." />
+                                            </div>
+
                                             {{-- Placeholder --}}
-                                            <div class="mt-3">
+                                            <div class="mt-3" x-show="fields[index].type !== 'information'">
                                                 <x-core::label :value="__('Placeholder')" />
                                                 <x-core::input type="text" class="block w-full mt-1"
                                                     x-model="fields[index].placeholder"
@@ -417,10 +426,23 @@
                                 <template x-for="(field, index) in fields" :key="'preview-' + index">
                                     <div>
                                         {{-- Label --}}
-                                        <label class="block capitalize text-sm font-medium mb-2 dark:text-white">
+                                        <label class="block capitalize text-sm font-medium mb-2 dark:text-white"
+                                            x-show="field.type !== 'information'">
                                             <span x-text="field.label || 'Field'"></span>
                                             <span x-show="field.required" class="text-red-500 ml-0.5">*</span>
                                         </label>
+
+                                        {{-- Information --}}
+                                        <div x-show="field.type === 'information'"
+                                            class="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-800/40 dark:bg-indigo-900/10">
+                                            <x-lucide-info class="mt-0.5 size-4 shrink-0 text-indigo-600 dark:text-indigo-300" />
+                                            <div class="min-w-0">
+                                                <p class="text-sm font-semibold text-indigo-900 dark:text-indigo-200"
+                                                    x-text="field.label || 'Informasi'"></p>
+                                                <p x-show="field.placeholder" class="mt-0.5 text-xs leading-relaxed text-indigo-900/80 dark:text-indigo-200/80"
+                                                    x-text="field.placeholder"></p>
+                                            </div>
+                                        </div>
 
                                         {{-- String --}}
                                         <div x-show="field.type === 'string'">
@@ -586,11 +608,12 @@
                                                     <option value="select">Select</option>
                                                     <option value="checkbox">Checkbox</option>
                                                     <option value="date">Date</option>
+                                                    <option value="information">Information</option>
                                                 </select>
                                             </div>
 
                                             {{-- Required --}}
-                                            <div class="flex items-center gap-2 mt-6">
+                                            <div class="flex items-center gap-2 mt-6" x-show="responseFields[index].type !== 'information'">
                                                 <label class="relative inline-flex items-center cursor-pointer">
                                                     <x-core::checkbox x-model="responseFields[index].required" />
                                                     <span
@@ -616,7 +639,7 @@
                                                         <input type="text"
                                                             x-model="responseFields[index].options[optIndex]"
                                                             placeholder="e.g. Option A"
-                                                            class="block w-full py-2 px-3 text-sm bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+                                                            class="block w-full py-2 px-3 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
                                                         <button type="button"
                                                             @click="$wire.removeResponseOption(index, optIndex)"
                                                             class="shrink-0 p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors">
@@ -629,8 +652,16 @@
                                                     {{ __('Belum ada opsi. Klik Add untuk menambah.') }}</p>
                                             </div>
 
+                                            {{-- Information text --}}
+                                            <div class="mt-3" x-show="responseFields[index].type === 'information'">
+                                                <x-core::label :value="__('Information Text')" />
+                                                <x-core::textarea class="block w-full mt-1" rows="2"
+                                                    x-model="responseFields[index].placeholder"
+                                                    placeholder="e.g. Bawa berkas asli saat pengambilan." />
+                                            </div>
+
                                             {{-- Placeholder --}}
-                                            <div class="mt-3">
+                                            <div class="mt-3" x-show="responseFields[index].type !== 'information'">
                                                 <x-core::label :value="__('Placeholder')" />
                                                 <x-core::input type="text" class="block w-full mt-1"
                                                     x-model="responseFields[index].placeholder"

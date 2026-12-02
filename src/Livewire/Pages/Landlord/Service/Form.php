@@ -57,7 +57,6 @@ class Form extends Component
     public function updatedName(string $value): void
     {
         $this->name = Sanitize::text($value);
-        $this->slug = Str::slug($this->name);
     }
 
     public function updatedSlug(string $value): void
