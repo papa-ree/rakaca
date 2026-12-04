@@ -7,7 +7,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Paparee\Rakaca\Livewire\Pages\Guest\Submission\Create as GuestCreate;
-use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Models\RakacaSubmission;
 
 /**
@@ -75,7 +74,8 @@ class Create extends GuestCreate
     public function render()
     {
         return view('rakaca::livewire.pages.landlord.submission.create', [
-            'forms' => Form::with('service')->where('actived', true)->get(),
+            'pickerItems' => $this->pickerItems(),
+            ...$this->selectionData(),
             'userOptions' => $this->users
                 ->map(fn (User $user): array => [
                     'uuid' => $user->uuid,

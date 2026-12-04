@@ -11,6 +11,7 @@ use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\RakacaSubmission;
 use Paparee\Rakaca\Services\ApplicantWhatsAppService;
 use Paparee\Rakaca\Services\TicketWorkflowService;
+use Paparee\Rakaca\Support\FieldValidation;
 
 #[Layout('rakaca::layouts.app')]
 #[Title('Detail Pengajuan')]
@@ -64,33 +65,42 @@ class Detail extends Component
                     continue;
                 }
 
+                $type = $field['type'] ?? 'string';
                 $fieldRequired = (bool) ($field['required'] ?? false);
+                $maxLength = FieldValidation::maxLength($field) ?? 0;
 
-                if (($field['type'] ?? 'string') === 'information') {
+                if ($type === 'information') {
                     continue;
                 }
 
-                if (! $fieldRequired) {
-                    $rules["resolution.{$key}"] = 'nullable';
-
-                    continue;
-                }
-
-                $base = [
-                    'exclude_unless:selectedAction,complete',
-                    'required',
-                ];
-
-                $rules["resolution.{$key}"] = array_merge($base, match ($field['type'] ?? 'string') {
-                    'number' => ['numeric'],
+                $constraints = match ($type) {
+                    'number' => $maxLength > 0
+                        ? ['numeric', 'digits_between:1,'.$maxLength]
+                        : ['numeric'],
                     'email' => ['email', 'max:255'],
                     'date' => ['date'],
-                    'select' => ! empty($field['options'])
+                    'time' => ['date_format:H:i'],
+                    'select', 'radio' => ! empty($field['options'])
                         ? ['string', 'in:'.implode(',', $field['options'])]
                         : ['string'],
+                    'checkboxes' => ['array'],
                     'checkbox' => ['boolean'],
-                    default => ['string', 'max:10000'],
-                });
+                    default => ['string', 'max:'.($maxLength > 0 ? $maxLength : 10000)],
+                };
+
+                if ($type === 'checkboxes' && ! empty($field['options'])) {
+                    $rules["resolution.{$key}.*"] = ['string', 'in:'.implode(',', $field['options'])];
+                }
+
+                $base = $fieldRequired
+                    ? ['exclude_unless:selectedAction,complete', 'required']
+                    : ['nullable'];
+
+                $rules["resolution.{$key}"] = array_merge($base, $constraints);
+
+                if ($constraint = FieldValidation::constraints($field)) {
+                    $rules["resolution.{$key}"][] = $constraint;
+                }
             }
         }
 
@@ -246,6 +256,34 @@ class Detail extends Component
         }
 
         return $service->isVerified($user) ? 'verified' : 'unverified';
+    }
+
+    public function checkWhatsAppVerification(): void
+    {
+        if (! auth()->user()->can('submission.read')) {
+            abort(403);
+        }
+
+        $service = app(ApplicantWhatsAppService::class);
+
+        if (! $service->waraReady()) {
+            $this->dispatch('toast', message: __('Gateway WhatsApp belum siap.'), type: 'error');
+
+            return;
+        }
+
+        try {
+            $service->verify($this->submission->user->uuid);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->dispatch('toast', message: __('Gagal memeriksa WhatsApp, coba lagi.'), type: 'error');
+
+            return;
+        }
+
+        $this->dispatch('toast', message: $service->isVerified($this->submission->user)
+            ? __('Nomor WhatsApp terverifikasi.')
+            : __('Nomor tidak terdaftar di WhatsApp.'), type: 'success');
     }
 
     public function openChat(): void

@@ -66,6 +66,7 @@
                     @if ($submission->form && $submission->form->meta && isset($submission->form->meta['fields']))
                         <div class="space-y-4 sm:space-y-5">
                             @foreach ($submission->form->meta['fields'] as $field)
+                                @php $maxLength = \Paparee\Rakaca\Support\FieldValidation::maxLength($field); @endphp
                                 @if (($field['type'] ?? 'string') === 'information')
                                     <div class="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-800/40 dark:bg-indigo-900/10">
                                         <x-lucide-info class="mt-0.5 size-4 shrink-0 text-indigo-600 dark:text-indigo-300" />
@@ -86,13 +87,13 @@
                                     </x-core::label>
 
                                     @if ($field['type'] === 'string')
-                                        <x-core::input :id="'items_' . $field['key']" type="text" class="block w-full rounded-xl py-3" wire:model="items.{{ $field['key'] }}" :placeholder="__($field['placeholder'] ?? '')" />
+                                        <x-core::input :id="'items_' . $field['key']" type="text" class="block w-full rounded-xl py-3" wire:model="items.{{ $field['key'] }}" :maxlength="$maxLength" :placeholder="__($field['placeholder'] ?? '')" />
 
                                     @elseif ($field['type'] === 'textarea')
-                                        <x-core::textarea :id="'items_' . $field['key']" class="block w-full rounded-xl" wire:model="items.{{ $field['key'] }}" :placeholder="__($field['placeholder'] ?? '')" rows="4" />
+                                        <x-core::textarea :id="'items_' . $field['key']" class="block w-full rounded-xl" wire:model="items.{{ $field['key'] }}" :maxlength="$maxLength" :placeholder="__($field['placeholder'] ?? '')" rows="4" />
 
                                     @elseif ($field['type'] === 'number')
-                                        <x-core::input :id="'items_' . $field['key']" type="number" inputmode="numeric" class="block w-full rounded-xl py-3" wire:model="items.{{ $field['key'] }}" :placeholder="__($field['placeholder'] ?? '')" />
+                                        <x-core::input :id="'items_' . $field['key']" type="text" inputmode="numeric" class="block w-full rounded-xl py-3" wire:model="items.{{ $field['key'] }}" x-mask="{{ str_repeat('9', $maxLength ?? 30) }}" :placeholder="__($field['placeholder'] ?? '')" />
 
                                     @elseif ($field['type'] === 'email')
                                         <x-core::input :id="'items_' . $field['key']" type="email" inputmode="email" class="block w-full rounded-xl py-3" wire:model="items.{{ $field['key'] }}" :placeholder="__($field['placeholder'] ?? '')" />
@@ -100,15 +101,40 @@
                                     @elseif ($field['type'] === 'date')
                                         <x-core::date-picker :model="'items.' . $field['key']" :name="'items_' . $field['key']" mode="date" />
 
-                                    @elseif ($field['type'] === 'select')
-                                        <select id="items_{{ $field['key'] }}" wire:model="items.{{ $field['key'] }}" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent py-3 px-4 text-sm sm:text-base transition-all duration-200">
-                                            <option value="">-- {{ __('Pilih') }} --</option>
-                                            @if(!empty($field['options']))
-                                                @foreach($field['options'] as $option)
-                                                    <option value="{{ $option }}">{{ $option }}</option>
+                                    @elseif (in_array($field['type'], ['select', 'radio'], true))
+                                        @if ($field['type'] === 'select')
+                                            <select id="items_{{ $field['key'] }}" wire:model="items.{{ $field['key'] }}" class="block w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent py-3 px-4 text-sm sm:text-base transition-all duration-200">
+                                                <option value="">-- {{ __('Pilih') }} --</option>
+                                                @if(!empty($field['options']))
+                                                    @foreach($field['options'] as $option)
+                                                        <option value="{{ $option }}">{{ $option }}</option>
+                                                    @endforeach
+                                                @endif
+                                            </select>
+                                        @else
+                                            <div class="space-y-1" role="radiogroup" aria-label="{{ __($field['label']) }}">
+                                                @foreach($field['options'] ?? [] as $option)
+                                                    <label class="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                                                        <input type="radio" value="{{ $option }}" wire:model="items.{{ $field['key'] }}"
+                                                            class="size-4 border-gray-300 text-purple-600 focus:ring-2 focus:ring-purple-500 dark:border-gray-600 dark:bg-gray-800" />
+                                                        <span class="text-sm text-gray-700 dark:text-gray-300">{{ $option }}</span>
+                                                    </label>
                                                 @endforeach
-                                            @endif
-                                        </select>
+                                            </div>
+                                        @endif
+
+                                    @elseif ($field['type'] === 'checkboxes')
+                                        <div class="space-y-1" role="group" aria-label="{{ __($field['label']) }}">
+                                            @foreach($field['options'] ?? [] as $option)
+                                                <label class="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                                                    <x-core::checkbox value="{{ $option }}" wire:model="items.{{ $field['key'] }}" />
+                                                    <span class="text-sm text-gray-700 dark:text-gray-300">{{ $option }}</span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+
+                                    @elseif ($field['type'] === 'time')
+                                        <x-core::input :id="'items_' . $field['key']" type="time" class="block w-full rounded-xl py-3" wire:model="items.{{ $field['key'] }}" />
 
                                     @elseif ($field['type'] === 'checkbox')
                                         <label class="flex items-center gap-3 py-2.5 px-1 cursor-pointer min-h-[44px]">
@@ -122,7 +148,18 @@
                                         <p class="text-xs text-gray-500 dark:text-gray-400">PDF/JPG/PNG/DOC, max 10MB</p>
                                     @endif
 
+                                    @if($maxLength !== null)
+                                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                                            {{ ($field['type'] ?? 'string') === 'number'
+                                                ? __('Maks. :n digit', ['n' => $maxLength])
+                                                : __('Maks. :n karakter', ['n' => $maxLength]) }}
+                                        </p>
+                                    @endif
+
                                     <x-core::input-error :for="'items.' . $field['key']" />
+                                    @if (($field['type'] ?? '') === 'checkboxes')
+                                        <x-core::input-error :for="'items.' . $field['key'] . '.*'" />
+                                    @endif
                                 </div>
                             @endforeach
                         </div>

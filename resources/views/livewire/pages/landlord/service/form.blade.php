@@ -75,6 +75,22 @@
                         </div>
 
                         <div class="mt-6">
+                            <x-core::label :value="__('Group Layanan')" />
+                            <div class="mt-1">
+                                <x-core::select-dropdown
+                                    model="rakaca_service_group_id"
+                                    :items="$groups"
+                                    labelField="label"
+                                    valueField="id"
+                                    :placeholder="__('Tanpa group')" />
+                            </div>
+                            <p class="mt-1 text-[10px] text-gray-500 dark:text-gray-500 uppercase tracking-wider">
+                                {{ __('Opsional. Layanan tanpa group tetap tampil langsung di portal pengguna.') }}
+                            </p>
+                            <x-core::input-error for="rakaca_service_group_id" class="mt-2" />
+                        </div>
+
+                        <div class="mt-6">
                             <x-core::label for="sla_days" :value="__('SLA (hari kerja)')" />
                             <x-core::input id="sla_days" type="number" min="1" max="365" step="1"
                                 class="block w-full mt-1" wire:model="sla_days"

@@ -65,10 +65,22 @@
                                         {{ __('Belum terverifikasi') }}
                                     </span>
                                 @elseif ($this->whatsappStatus === 'unchecked')
-                                    <span class="mt-1.5 inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                                        <x-lucide-circle-help class="size-3" />
-                                        {{ __('Belum dicek') }}
-                                    </span>
+                                    <div class="mt-1.5 flex items-center gap-2">
+                                        <span class="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                                            <x-lucide-circle-help class="size-3" />
+                                            {{ __('Belum dicek') }}
+                                        </span>
+                                        <x-core::button
+                                            type="button"
+                                            variant="secondary"
+                                            wire:click="checkWhatsAppVerification"
+                                            wire:loading.attr="disabled"
+                                            wire:target="checkWhatsAppVerification"
+                                            :label="__('Cek WhatsApp')"
+                                            class="rounded-lg! px-3! py-2! text-xs!">
+                                            <x-slot name="icon"><x-lucide-refresh-cw class="size-3.5" /></x-slot>
+                                        </x-core::button>
+                                    </div>
                                 @endif
                             </div>
 

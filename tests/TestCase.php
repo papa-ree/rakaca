@@ -234,12 +234,25 @@ class TestCase extends Orchestra
 
     protected function createRakacaTables(): void
     {
+        Schema::create('rakaca_service_groups', function ($table) {
+            $table->uuid('id')->primary();
+            $table->string('name');
+            $table->string('slug')->unique();
+            $table->string('icon')->nullable();
+            $table->string('color', 20)->nullable();
+            $table->text('description')->nullable();
+            $table->boolean('actived')->default(true);
+            $table->timestamps();
+        });
+
         Schema::create('rakaca_services', function ($table) {
             $table->uuid('id')->primary();
             $table->string('name');
             $table->string('slug')->unique();
             $table->string('icon')->nullable();
+            $table->string('color', 20)->nullable();
             $table->text('description')->nullable();
+            $table->uuid('rakaca_service_group_id')->nullable()->index();
             $table->unsignedSmallInteger('sla_days')->nullable();
             $table->boolean('actived')->default(true);
             $table->timestamps();
@@ -247,7 +260,7 @@ class TestCase extends Orchestra
 
         Schema::create('rakaca_forms', function ($table) {
             $table->uuid('id')->primary();
-            $table->uuid('rakaca_service_id');
+            $table->uuid('rakaca_service_id')->unique();
             $table->string('name');
             $table->string('slug')->unique();
             $table->json('meta')->nullable();

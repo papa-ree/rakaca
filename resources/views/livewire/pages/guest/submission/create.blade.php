@@ -24,7 +24,7 @@
                         </div>
                         <div class="min-w-0 flex-1">
                             <h2 class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-tight">{{ __('Ajukan Layanan Baru') }}</h2>
-                            <p class="mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{{ __('Pilih formulir sesuai kebutuhan, lengkapi data, dan unggah berkas pendukung (PDF, opsional).') }}</p>
+                            <p class="mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{{ __('Pilih layanan sesuai kebutuhan, lengkapi data, dan unggah berkas pendukung (PDF, opsional).') }}</p>
                         </div>
                     </div>
                 </div>
@@ -56,7 +56,7 @@
                         <ul class="space-y-3">
                             <li class="flex gap-2.5">
                                 <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0"></span>
-                                <span class="text-sm leading-relaxed text-gray-600 dark:text-gray-400">{{ __('Pilih formulir sesuai layanan (contoh: Zoom Meeting)') }}</span>
+                                <span class="text-sm leading-relaxed text-gray-600 dark:text-gray-400">{{ __('Pilih layanan (contoh: Zoom Meeting)') }}</span>
                             </li>
                             <li class="flex gap-2.5">
                                 <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-purple-500 shrink-0"></span>

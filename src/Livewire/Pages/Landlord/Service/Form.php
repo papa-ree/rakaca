@@ -8,6 +8,7 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Paparee\Rakaca\Models\RakacaService;
+use Paparee\Rakaca\Models\RakacaServiceGroup;
 use Paparee\Rakaca\Support\ServicePalette;
 
 #[Layout('rakaca::layouts.app')]
@@ -29,6 +30,8 @@ class Form extends Component
 
     public string $sla_days = '';
 
+    public string $rakaca_service_group_id = '';
+
     public bool $actived = true;
 
     public function mount(?RakacaService $service = null): void
@@ -46,6 +49,7 @@ class Form extends Component
             $this->color = $service->color ?? ServicePalette::DEFAULT;
             $this->description = $service->description ?? '';
             $this->sla_days = $service->sla_days ? (string) $service->sla_days : '';
+            $this->rakaca_service_group_id = $service->rakaca_service_group_id ?? '';
             $this->actived = $service->actived;
         } else {
             if (! auth()->user()->can('service.create')) {
@@ -87,6 +91,7 @@ class Form extends Component
             'color' => ['nullable', Rule::in(ServicePalette::keys())],
             'description' => 'nullable|string|max:1000',
             'sla_days' => 'nullable|integer|min:1|max:365',
+            'rakaca_service_group_id' => 'nullable|uuid|exists:rakaca_service_groups,id',
             'actived' => 'boolean',
         ];
     }
@@ -107,6 +112,7 @@ class Form extends Component
             'color' => $this->color,
             'description' => $this->description,
             'sla_days' => $this->sla_days === '' ? null : (int) $this->sla_days,
+            'rakaca_service_group_id' => $this->rakaca_service_group_id === '' ? null : $this->rakaca_service_group_id,
             'actived' => $this->actived,
         ];
 
@@ -123,8 +129,19 @@ class Form extends Component
 
     public function render()
     {
+        $groups = RakacaServiceGroup::orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (RakacaServiceGroup $group): array => [
+                'id' => $group->id,
+                'label' => $group->name,
+            ])
+            ->prepend(['id' => '', 'label' => __('Tanpa group')])
+            ->values()
+            ->all();
+
         return view('rakaca::livewire.pages.landlord.service.form', [
             'palette' => ServicePalette::TONES,
+            'groups' => $groups,
         ]);
     }
 }

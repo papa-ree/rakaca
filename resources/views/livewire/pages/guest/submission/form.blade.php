@@ -1,18 +1,74 @@
                 <form wire:submit="save" class="p-6 sm:p-8 space-y-6">
-                    {{-- Select Form --}}
-                    <div class="space-y-1.5">
-                        <x-core::label>
-                            {{ __('Pilih Formulir') }} <span class="text-red-500">*</span>
-                        </x-core::label>
-                        <x-core::select-dropdown
-                            model="form_id"
-                            :items="$forms->map(fn ($form) => ['id' => $form->id, 'label' => $form->name . ' — ' . ($form->service?->name ?? '-')])->values()->all()"
-                            labelField="label"
-                            valueField="id"
-                            :placeholder="__('Pilih Formulir')" />
-                        <x-core::input-error for="form_id" />
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Form akan menyesuaikan layanan (misal Zoom Meeting).') }}</p>
-                    </div>
+                    {{-- Pilih Layanan --}}
+                    @if($group)
+                        <div class="space-y-3">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ $group->name }}</h3>
+                                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                        {{ $group->description ?: __('Pilih layanan pada group ini.') }}
+                                    </p>
+                                </div>
+                                <a href="{{ route('rakaca.guest.submission.create') }}" wire:navigate
+                                    class="shrink-0 text-xs font-semibold text-purple-600 hover:underline dark:text-purple-400">
+                                    {{ __('Ganti group') }}
+                                </a>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                @forelse($services as $service)
+                                    @php
+                                        $hasForm = $service->forms->isNotEmpty();
+                                        $palette = \Paparee\Rakaca\Support\ServicePalette::get($service->color);
+                                        $selected = $service_id === $service->id;
+                                    @endphp
+                                    <button type="button"
+                                        @if($hasForm) wire:click="selectService('{{ $service->id }}')" @else disabled @endif
+                                        @class([
+                                            'flex items-start gap-3 rounded-xl border p-3 text-left transition-all duration-200',
+                                            'border-purple-500 bg-purple-50/60 ring-2 ring-purple-500/20 dark:border-purple-500 dark:bg-purple-900/10' => $selected,
+                                            'border-gray-200 dark:border-gray-700' => ! $selected,
+                                            'hover:border-purple-300 dark:hover:border-purple-700' => $hasForm && ! $selected,
+                                            'cursor-not-allowed opacity-50' => ! $hasForm,
+                                        ])>
+                                        <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br {{ $palette['icon'] }}">
+                                            <x-dynamic-component :component="'lucide-' . ($service->icon ?: 'layers')" class="size-5 text-white" />
+                                        </span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block truncate text-sm font-semibold text-gray-900 dark:text-white">{{ $service->name }}</span>
+                                            <span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">
+                                                {{ $service->description ?: __('Layanan TIK untuk instansi Anda.') }}
+                                            </span>
+                                            <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium {{ $hasForm ? 'text-teal-600 dark:text-teal-400' : 'text-gray-400 dark:text-gray-500' }}">
+                                                <x-dynamic-component :component="$hasForm ? 'lucide-check-circle-2' : 'lucide-alert-circle'" class="size-3" />
+                                                {{ $hasForm ? __('Tersedia formulir') : __('Belum ada formulir') }}
+                                            </span>
+                                        </span>
+                                    </button>
+                                @empty
+                                    <div class="sm:col-span-2 rounded-xl border border-dashed border-gray-300 p-4 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                                        {{ __('Belum ada layanan pada group ini.') }}
+                                    </div>
+                                @endforelse
+                            </div>
+
+                            <x-core::input-error for="form_id" />
+                        </div>
+                    @else
+                        <div class="space-y-1.5">
+                            <x-core::label>
+                                {{ __('Pilih Layanan') }} <span class="text-red-500">*</span>
+                            </x-core::label>
+                            <x-core::select-dropdown
+                                model="picker"
+                                :items="$pickerItems"
+                                labelField="label"
+                                valueField="id"
+                                :placeholder="__('Pilih Layanan')" />
+                            <x-core::input-error for="form_id" />
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Formulir terbuka otomatis setelah layanan dipilih.') }}</p>
+                        </div>
+                    @endif
 
                     {{-- Dynamic Fields --}}
                     @if ($selectedForm && $selectedForm->meta && isset($selectedForm->meta['fields']))
@@ -29,6 +85,7 @@
 
                             <div class="space-y-4 sm:space-y-5">
                                 @foreach ($selectedForm->meta['fields'] as $field)
+                                    @php $maxLength = \Paparee\Rakaca\Support\FieldValidation::maxLength($field); @endphp
                                     @if (($field['type'] ?? 'string') === 'information')
                                         <div class="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-800/40 dark:bg-indigo-900/10">
                                             <x-lucide-info class="mt-0.5 size-4 shrink-0 text-indigo-600 dark:text-indigo-300" />
@@ -54,6 +111,7 @@
                                                 type="text"
                                                 class="block w-full rounded-xl py-3"
                                                 wire:model="items.{{ $field['key'] }}"
+                                                :maxlength="$maxLength"
                                                 :placeholder="__($field['placeholder'] ?? '')"
                                             />
 
@@ -62,6 +120,7 @@
                                                 :id="'items_' . $field['key']"
                                                 class="block w-full rounded-xl"
                                                 wire:model="items.{{ $field['key'] }}"
+                                                :maxlength="$maxLength"
                                                 :placeholder="__($field['placeholder'] ?? '')"
                                                 rows="4"
                                             />
@@ -69,10 +128,11 @@
                                         @elseif ($field['type'] === 'number')
                                             <x-core::input
                                                 :id="'items_' . $field['key']"
-                                                type="number"
+                                                type="text"
                                                 inputmode="numeric"
                                                 class="block w-full rounded-xl py-3"
                                                 wire:model="items.{{ $field['key'] }}"
+                                                x-mask="{{ str_repeat('9', $maxLength ?? 30) }}"
                                                 :placeholder="__($field['placeholder'] ?? '')"
                                             />
 
@@ -93,19 +153,45 @@
                                                 mode="date"
                                             />
 
-                                        @elseif ($field['type'] === 'select')
-                                            <select
-                                                id="items_{{ $field['key'] }}"
-                                                wire:model="items.{{ $field['key'] }}"
-                                                class="block w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent py-3 px-4 text-sm sm:text-base transition-all duration-200"
-                                            >
-                                                <option value="">-- {{ __('Pilih') }} --</option>
-                                                @if(!empty($field['options']))
-                                                    @foreach($field['options'] as $option)
-                                                        <option value="{{ $option }}">{{ $option }}</option>
+                                        @elseif (in_array($field['type'], ['select', 'radio'], true))
+                                            @if ($field['type'] === 'select')
+                                                <x-core::select-dropdown
+                                                    :model="'items.' . $field['key']"
+                                                    :items="collect($field['options'] ?? [])->map(fn ($option) => ['value' => $option, 'label' => $option])->values()->all()"
+                                                    labelField="label"
+                                                    valueField="value"
+                                                    :key-prefix="$field['key'] . '-'"
+                                                    :id="'items_' . $field['key']"
+                                                    :placeholder="__('Pilih')" />
+                                            @else
+                                                <div class="space-y-1" role="radiogroup" aria-label="{{ __($field['label']) }}">
+                                                    @foreach($field['options'] ?? [] as $option)
+                                                        <label class="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                                                            <input type="radio" value="{{ $option }}" wire:model="items.{{ $field['key'] }}"
+                                                                class="size-4 border-gray-300 text-purple-600 focus:ring-2 focus:ring-purple-500 dark:border-gray-600 dark:bg-gray-800" />
+                                                            <span class="text-sm text-gray-700 dark:text-gray-300">{{ $option }}</span>
+                                                        </label>
                                                     @endforeach
-                                                @endif
-                                            </select>
+                                                </div>
+                                            @endif
+
+                                        @elseif ($field['type'] === 'checkboxes')
+                                            <div class="space-y-1" role="group" aria-label="{{ __($field['label']) }}">
+                                                @foreach($field['options'] ?? [] as $option)
+                                                    <label class="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                                                        <x-core::checkbox value="{{ $option }}" wire:model="items.{{ $field['key'] }}" />
+                                                        <span class="text-sm text-gray-700 dark:text-gray-300">{{ $option }}</span>
+                                                    </label>
+                                                @endforeach
+                                            </div>
+
+                                        @elseif ($field['type'] === 'time')
+                                            <x-core::input
+                                                :id="'items_' . $field['key']"
+                                                type="time"
+                                                class="block w-full rounded-xl py-3"
+                                                wire:model="items.{{ $field['key'] }}"
+                                            />
 
                                         @elseif ($field['type'] === 'checkbox')
                                             <label class="flex items-center gap-3 py-2.5 px-1 cursor-pointer min-h-[44px]">
@@ -128,7 +214,18 @@
                                             <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('PDF/JPG/PNG/DOC, max 10MB') }}</p>
                                         @endif
 
+                                        @if($maxLength !== null)
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                                                {{ ($field['type'] ?? 'string') === 'number'
+                                                    ? __('Maks. :n digit', ['n' => $maxLength])
+                                                    : __('Maks. :n karakter', ['n' => $maxLength]) }}
+                                            </p>
+                                        @endif
+
                                         <x-core::input-error :for="'items.' . $field['key']" />
+                                        @if (($field['type'] ?? '') === 'checkboxes')
+                                            <x-core::input-error :for="'items.' . $field['key'] . '.*'" />
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>
@@ -250,7 +347,7 @@
                     {{-- Actions --}}
                     <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-6 border-t border-gray-100 dark:border-gray-700">
                         <x-core::secondary-button link href="{{ $cancelRoute }}" label="{{ __('Batal') }}" class="w-full sm:w-auto justify-center" />
-                        <x-core::button type="submit" spinner="save" label="{{ $submitLabel }}" class="w-full sm:w-auto justify-center">
+                        <x-core::button type="submit" spinner="save" label="{{ $submitLabel }}" class="w-full sm:w-auto justify-center" :disabled="! $selectedForm">
                             <x-slot name="icon"><x-lucide-send class="w-4 h-4" /></x-slot>
                         </x-core::button>
                     </div>

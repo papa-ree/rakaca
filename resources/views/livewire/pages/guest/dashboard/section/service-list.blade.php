@@ -1,7 +1,12 @@
+@php
+    $rows = $this->rows;
+    $totalCount = $rows->count();
+@endphp
+
 <div id="services" class="rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
     x-data="{
         q: '',
-        names: @js($this->services->map(fn ($service) => mb_strtolower($service->name . ' ' . ($service->description ?? '')))->values()->all()),
+        names: @js($rows->pluck('search')->all()),
         visible(index) {
             const key = this.q.trim().toLowerCase();
             return key === '' || (this.names[index] ?? '').includes(key);
@@ -20,12 +25,12 @@
             <div class="min-w-0">
                 <h2 class="text-sm font-semibold text-gray-900 dark:text-white">{{ __('Pilih Layanan') }}</h2>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    {{ __(':count layanan tersedia. Pilih satu untuk mulai mengajukan.', ['count' => $this->services->count()]) }}
+                    {{ __(':count pilihan tersedia. Pilih satu untuk mulai mengajukan.', ['count' => $totalCount]) }}
                 </p>
             </div>
         </div>
 
-        @if($this->services->count() > 3)
+        @if($totalCount > 3)
             <div class="w-full sm:w-64">
                 <x-core::input type="search" x-model="q" :placeholder="__('Cari layanan…')" class="py-2! text-sm!" />
             </div>
@@ -33,7 +38,7 @@
     </div>
 
     <div class="p-2 sm:p-3">
-        @if($this->services->isEmpty())
+        @if($totalCount === 0)
             <div class="flex flex-col items-center justify-center py-8 text-center">
                 <span class="flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                     <x-lucide-inbox class="size-6" />
@@ -44,37 +49,27 @@
                 </p>
             </div>
         @else
-            <div class="grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-4">
-                @foreach($this->services as $service)
-                    @php
-                        $palette = \Paparee\Rakaca\Support\ServicePalette::get($service->color);
-                        $hasForm = $service->forms->isNotEmpty();
-                    @endphp
-
-                    <a @if($hasForm) href="{{ route('rakaca.guest.submission.create', ['service_id' => $service->id]) }}" wire:navigate @endif
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                @foreach($rows as $row)
+                    <a href="{{ $row['url'] }}" wire:navigate
                         x-show="visible({{ $loop->index }})"
-                        class="group flex items-center gap-3 rounded-lg px-2.5 py-2.5 {{ $hasForm
-                            ? 'transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/40'
-                            : 'cursor-not-allowed opacity-50' }}">
-                        <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br {{ $palette['icon'] }}">
-                            <x-dynamic-component :component="'lucide-' . ($service->icon ?? 'layers')" class="size-5 text-white" />
+                        class="group flex items-start gap-3 rounded-lg border border-gray-200 p-3 transition-colors hover:border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:hover:border-gray-600 dark:hover:bg-gray-700/40">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br {{ $row['palette']['icon'] }}">
+                            <x-dynamic-component :component="'lucide-' . $row['icon']" class="size-5 text-white" />
                         </span>
 
                         <span class="min-w-0 flex-1">
-                            <span class="block truncate text-sm font-semibold text-gray-900 transition-colors dark:text-white {{ $palette['title'] }}">{{ $service->name }}</span>
+                            <span class="block truncate text-sm font-semibold text-gray-900 transition-colors dark:text-white {{ $row['palette']['title'] }}">{{ $row['name'] }}</span>
                             <span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">
-                                {{ $service->description ?: __('Layanan TIK untuk instansi Anda.') }}
+                                {{ $row['description'] ?: __('Layanan TIK untuk instansi Anda.') }}
+                            </span>
+                            <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 dark:text-gray-500">
+                                <x-lucide-layers class="size-3" />
+                                {{ $row['count_label'] }}
                             </span>
                         </span>
 
-                        @if($hasForm)
-                            <span class="hidden shrink-0 text-[11px] font-medium text-gray-400 sm:block dark:text-gray-500">
-                                {{ __(':count formulir', ['count' => $service->forms->count()]) }}
-                            </span>
-                            <x-lucide-chevron-right class="size-4 shrink-0 text-gray-300 transition-transform group-hover:translate-x-0.5 group-hover:text-gray-500 dark:text-gray-600 dark:group-hover:text-gray-300" />
-                        @else
-                            <span class="shrink-0 text-[11px] font-medium text-gray-400 dark:text-gray-500">{{ __('Belum ada formulir') }}</span>
-                        @endif
+                        <x-lucide-chevron-right class="mt-1 size-4 shrink-0 text-gray-300 transition-transform group-hover:translate-x-0.5 group-hover:text-gray-500 dark:text-gray-600 dark:group-hover:text-gray-300" />
                     </a>
                 @endforeach
             </div>

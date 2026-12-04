@@ -13,9 +13,12 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\Form;
+use Paparee\Rakaca\Models\RakacaService;
+use Paparee\Rakaca\Models\RakacaServiceGroup;
 use Paparee\Rakaca\Models\RakacaSubmission;
 use Paparee\Rakaca\Models\RakacaSubmissionUpload;
 use Paparee\Rakaca\Services\TicketWorkflowService;
+use Paparee\Rakaca\Support\FieldValidation;
 use Paparee\Rakaca\Support\SubmissionStorage;
 
 #[Layout('rakaca::layouts.app')]
@@ -32,6 +35,13 @@ class Create extends Component
     }
 
     public ?Form $selectedForm = null;
+
+    /** Dropdown tunggal: `group:{id}` atau `service:{id}`. */
+    public string $picker = '';
+
+    public string $group_id = '';
+
+    public string $service_id = '';
 
     public string $form_id = '';
 
@@ -68,14 +78,22 @@ class Create extends Component
     {
         $this->items = [];
 
-        // Pre-select via ?form_id= atau ?service_id= (dari card Ajukan di overview)
+        // Pre-select via ?group_id=, ?service_id= atau ?form_id= dari card di portal.
+        $initialGroupId = Sanitize::text((string) request()->query('group_id', ''));
         $initialFormId = Sanitize::text((string) request()->query('form_id', ''));
         $initialServiceId = Sanitize::text((string) request()->query('service_id', ''));
+
+        if ($initialGroupId !== '' && RakacaServiceGroup::where('actived', true)->whereKey($initialGroupId)->exists()) {
+            $this->pickGroup($initialGroupId);
+        }
 
         if ($initialFormId !== '' && Validator::make(['form_id' => $initialFormId], ['form_id' => 'uuid|exists:rakaca_forms,id'])->passes()) {
             $form = Form::where('actived', true)->find($initialFormId);
             if ($form) {
+                $this->group_id = '';
+                $this->service_id = $form->rakaca_service_id;
                 $this->form_id = $form->id;
+                $this->picker = $this->pickerForService($this->service_id);
                 $this->updatedFormId($this->form_id);
 
                 return;
@@ -83,12 +101,74 @@ class Create extends Component
         }
 
         if ($initialServiceId !== '' && Validator::make(['service_id' => $initialServiceId], ['service_id' => 'uuid|exists:rakaca_services,id'])->passes()) {
-            $form = Form::where('actived', true)->where('rakaca_service_id', $initialServiceId)->first();
-            if ($form) {
-                $this->form_id = $form->id;
-                $this->updatedFormId($this->form_id);
-            }
+            $this->selectService($initialServiceId);
         }
+    }
+
+    /** Group dengan 2+ layanan berform tampil sebagai card; 1 layanan langsung membuka form. */
+    public function pickGroup(string $id): void
+    {
+        if (! RakacaServiceGroup::where('actived', true)->whereKey($id)->exists()) {
+            return;
+        }
+
+        $services = $this->groupServices($id);
+
+        $this->group_id = $services->count() > 1 ? $id : '';
+        $this->picker = 'group:'.$id;
+        $this->service_id = '';
+        $this->selectedForm = null;
+        $this->form_id = '';
+        $this->items = [];
+
+        if ($services->count() === 1) {
+            $this->selectService($services->first()->id);
+        }
+    }
+
+    public function updatedPicker(string $value): void
+    {
+        [$type, $id] = array_pad(explode(':', $value, 2), 2, '');
+
+        if ($type === 'group') {
+            $this->pickGroup($id);
+
+            return;
+        }
+
+        $this->group_id = '';
+        $this->selectService($id);
+    }
+
+    public function updatedServiceId($value): void
+    {
+        if (empty($value)) {
+            $this->selectedForm = null;
+            $this->form_id = '';
+            $this->items = [];
+
+            return;
+        }
+
+        $form = Form::where('actived', true)->where('rakaca_service_id', $value)->first();
+
+        if (! $form) {
+            $this->selectedForm = null;
+            $this->form_id = '';
+            $this->items = [];
+
+            return;
+        }
+
+        $this->form_id = $form->id;
+        $this->updatedFormId($form->id);
+    }
+
+    public function selectService(string $id): void
+    {
+        $this->service_id = $id;
+        $this->picker = $this->pickerForService($id);
+        $this->updatedServiceId($id);
     }
 
     public function updatedFormId($value)
@@ -109,7 +189,11 @@ class Create extends Component
                     continue;
                 }
 
-                $this->items[$field['key']] = $field['type'] === 'checkbox' ? false : '';
+                $this->items[$field['key']] = match ($field['type'] ?? 'string') {
+                    'checkbox' => false,
+                    'checkboxes' => [],
+                    default => '',
+                };
             }
         }
     }
@@ -194,6 +278,7 @@ class Create extends Component
             foreach ($this->selectedForm->meta['fields'] as $field) {
                 $type = $field['type'] ?? 'string';
                 $required = $field['required'] ?? false;
+                $maxLength = FieldValidation::maxLength($field) ?? 0;
 
                 if ($type === 'information') {
                     continue;
@@ -208,7 +293,7 @@ class Create extends Component
                     $rule = $required
                         ? 'required|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip'
                         : 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip';
-                } elseif ($type === 'select') {
+                } elseif (in_array($type, ['select', 'radio'], true)) {
                     $options = $field['options'] ?? [];
                     $rule = $required
                         ? 'required|string|in:'.implode(',', $options)
@@ -216,16 +301,33 @@ class Create extends Component
                     if (empty($options)) {
                         $rule = $required ? 'required|string|max:10000' : 'nullable|string|max:10000';
                     }
+                } elseif ($type === 'checkboxes') {
+                    $options = $field['options'] ?? [];
+                    $rule = $required ? 'required|array|min:1' : 'nullable|array';
+                    if (! empty($options)) {
+                        $rules["items.{$field['key']}.*"] = 'string|in:'.implode(',', $options);
+                    }
+                } elseif ($type === 'time') {
+                    $rule = $required ? 'required|date_format:H:i' : 'nullable|date_format:H:i';
                 } else {
-                    $rule = $required ? 'required|string|max:10000' : 'nullable|string|max:10000';
+                    $prefix = $required ? 'required' : 'nullable';
+                    $rule = $prefix.'|string|max:'.($maxLength > 0 ? $maxLength : 10000);
                     if ($type === 'number') {
-                        $rule = $required ? 'required|numeric' : 'nullable|numeric';
+                        $rule = $maxLength > 0
+                            ? $prefix.'|numeric|digits_between:1,'.$maxLength
+                            : $prefix.'|numeric';
                     } elseif ($type === 'email') {
-                        $rule = $required ? 'required|email|max:255' : 'nullable|email|max:255';
+                        $rule = $prefix.'|email|max:255';
                     }
                 }
 
-                $rules["items.{$field['key']}"] = $rule;
+                $constraints = is_array($rule) ? $rule : explode('|', $rule);
+
+                if ($constraint = FieldValidation::constraints($field)) {
+                    $constraints[] = $constraint;
+                }
+
+                $rules["items.{$field['key']}"] = $constraints;
             }
         }
 
@@ -377,10 +479,74 @@ class Create extends Component
 
     public function render()
     {
-        $forms = Form::with('service')->where('actived', true)->get();
-
         return view('rakaca::livewire.pages.guest.submission.create', [
-            'forms' => $forms,
+            'pickerItems' => $this->pickerItems(),
+            ...$this->selectionData(),
         ]);
+    }
+
+    /** Data card layanan saat sebuah group dipilih (2+ layanan). */
+    protected function selectionData(): array
+    {
+        if ($this->group_id === '') {
+            return ['group' => null, 'services' => collect()];
+        }
+
+        return [
+            'group' => RakacaServiceGroup::where('actived', true)->find($this->group_id),
+            'services' => $this->groupServices($this->group_id),
+        ];
+    }
+
+    /** Layanan yang bisa diajukan dalam satu group: aktif dan punya form aktif. */
+    protected function groupServices(string $groupId)
+    {
+        return RakacaService::where('actived', true)
+            ->where('rakaca_service_group_id', $groupId)
+            ->whereHas('forms', fn ($q) => $q->where('actived', true))
+            ->with(['forms' => fn ($q) => $q->where('actived', true)])
+            ->orderBy('name')
+            ->get();
+    }
+
+    protected function pickerForService(string $serviceId): string
+    {
+        $service = RakacaService::find($serviceId);
+
+        if (! $service) {
+            return '';
+        }
+
+        return $service->rakaca_service_group_id
+            ? 'group:'.$service->rakaca_service_group_id
+            : 'service:'.$service->id;
+    }
+
+    /** Dropdown: group (dengan jumlah layanan) + layanan tanpa group. */
+    protected function pickerItems(): array
+    {
+        $eligible = fn ($q) => $q->where('actived', true)->whereHas('forms', fn ($f) => $f->where('actived', true));
+
+        $groups = RakacaServiceGroup::where('actived', true)
+            ->whereHas('services', $eligible)
+            ->withCount(['services' => $eligible])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (RakacaServiceGroup $group): array => [
+                'id' => 'group:'.$group->id,
+                'label' => $group->name.' ('.$group->services_count.' '.__('layanan').')',
+            ]);
+
+        $services = RakacaService::where('actived', true)
+            ->whereNull('rakaca_service_group_id')
+            ->whereHas('forms', fn ($q) => $q->where('actived', true))
+            ->orderBy('name')
+            ->get()
+            ->map(fn (RakacaService $service): array => [
+                'id' => 'service:'.$service->id,
+                'label' => $service->name,
+            ]);
+
+        return $groups->concat($services)->values()->all();
     }
 }

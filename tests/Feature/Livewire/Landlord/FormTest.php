@@ -163,6 +163,293 @@ it('berhasil mengupdate form', function () {
     expect($form->fresh()->name)->toBe('Updated Form');
 });
 
+it('menyimpan max_length hanya untuk tipe string, textarea, dan number', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Max',
+        'slug' => 'service-max',
+        'actived' => true,
+    ]);
+    $user = formUser(['form.create', 'form.read']);
+
+    Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('rakaca_service_id', $service->id)
+        ->set('name', 'Form Max')
+        ->set('slug', 'form-max')
+        ->set('fields', [
+            ['key' => 'f_string', 'label' => 'F String', 'type' => 'string', 'required' => true, 'placeholder' => '', 'options' => [], 'max_length' => 5, 'order' => 1],
+            ['key' => 'f_textarea', 'label' => 'F Textarea', 'type' => 'textarea', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => 10, 'order' => 2],
+            ['key' => 'f_number', 'label' => 'F Number', 'type' => 'number', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => 3, 'order' => 3],
+            ['key' => 'f_email', 'label' => 'F Email', 'type' => 'email', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => 7, 'order' => 4],
+            ['key' => 'f_info', 'label' => 'F Info', 'type' => 'information', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => 4, 'order' => 5],
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $fields = FormModel::where('slug', 'form-max')->first()->meta['fields'];
+
+    expect($fields[0]['max_length'])->toBe(5)
+        ->and($fields[1]['max_length'])->toBe(10)
+        ->and($fields[2]['max_length'])->toBe(3)
+        ->and($fields[3]['max_length'])->toBeNull()
+        ->and($fields[4]['max_length'])->toBeNull()
+        ->and($fields[0])->not->toHaveKey('id');
+});
+
+it('menyimpan aturan validasi dan menurunkan max_length dari aturan panjang', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Validation',
+        'slug' => 'service-validation',
+        'actived' => true,
+    ]);
+    $user = formUser(['form.create', 'form.read']);
+
+    Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('rakaca_service_id', $service->id)
+        ->set('name', 'Form Validation')
+        ->set('slug', 'form-validation')
+        ->set('fields', [
+            [
+                'key' => 'nama',
+                'label' => 'Nama',
+                'type' => 'string',
+                'required' => true,
+                'placeholder' => '',
+                'options' => [],
+                'max_length' => null,
+                'validation' => ['rule' => 'length', 'min' => 2, 'max' => 5, 'value' => null, 'value2' => null, 'message' => 'Nama 2-5 karakter.'],
+                'order' => 1,
+            ],
+            [
+                'key' => 'umur',
+                'label' => 'Umur',
+                'type' => 'number',
+                'required' => false,
+                'placeholder' => '',
+                'options' => [],
+                'max_length' => null,
+                'validation' => ['rule' => 'gt', 'min' => null, 'max' => null, 'value' => '17', 'value2' => null, 'message' => ''],
+                'order' => 2,
+            ],
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $fields = FormModel::where('slug', 'form-validation')->first()->meta['fields'];
+
+    expect($fields[0]['validation']['rule'])->toBe('length')
+        ->and($fields[0]['validation']['message'])->toBe('Nama 2-5 karakter.')
+        ->and($fields[0]['max_length'])->toBe(5)
+        ->and($fields[1]['validation']['rule'])->toBe('gt')
+        ->and($fields[1]['validation']['value'])->toBe('17')
+        ->and($fields[1]['max_length'])->toBeNull();
+});
+
+it('memindahkan max_length lama ke validasi saat form dibuka', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Legacy',
+        'slug' => 'service-legacy',
+        'actived' => true,
+    ]);
+    $form = FormModel::create([
+        'id' => (string) Str::uuid(),
+        'rakaca_service_id' => $service->id,
+        'name' => 'Legacy Form',
+        'slug' => 'legacy-form',
+        'meta' => ['fields' => [
+            ['key' => 'nama', 'label' => 'Nama', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => 7, 'order' => 1],
+        ]],
+        'actived' => true,
+    ]);
+
+    $test = Livewire::actingAs(formUser(['form.update', 'form.read']))
+        ->test(FormComponent::class, ['form' => $form]);
+
+    $field = $test->get('fields')[0];
+
+    expect($field['validation']['rule'])->toBe('length')
+        ->and($field['validation']['max'])->toBe(7);
+});
+
+it('menolak konfigurasi validasi yang tidak valid', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Invalid Validation',
+        'slug' => 'service-invalid-validation',
+        'actived' => true,
+    ]);
+    $user = formUser(['form.create', 'form.read']);
+
+    Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('rakaca_service_id', $service->id)
+        ->set('name', 'Form Invalid Validation')
+        ->set('slug', 'form-invalid-validation')
+        ->set('fields', [
+            [
+                'key' => 'panjang', 'label' => 'Panjang', 'type' => 'string', 'required' => false,
+                'placeholder' => '', 'options' => [], 'max_length' => null,
+                'validation' => ['rule' => 'length', 'min' => 10, 'max' => 3, 'message' => ''],
+                'order' => 1,
+            ],
+            [
+                'key' => 'angka', 'label' => 'Angka', 'type' => 'number', 'required' => false,
+                'placeholder' => '', 'options' => [], 'max_length' => null,
+                'validation' => ['rule' => 'gt', 'value' => 'bukan-angka'],
+                'order' => 2,
+            ],
+            [
+                'key' => 'pola', 'label' => 'Pola', 'type' => 'string', 'required' => false,
+                'placeholder' => '', 'options' => [], 'max_length' => null,
+                'validation' => ['rule' => 'regex', 'value' => '('],
+                'order' => 3,
+            ],
+            [
+                'key' => 'tipe', 'label' => 'Tipe', 'type' => 'number', 'required' => false,
+                'placeholder' => '', 'options' => [], 'max_length' => null,
+                'validation' => ['rule' => 'contains', 'value' => 'x'],
+                'order' => 4,
+            ],
+        ])
+        ->call('save')
+        ->assertHasErrors([
+            'fields.0.validation',
+            'fields.1.validation',
+            'fields.2.validation',
+            'fields.3.validation',
+        ]);
+
+    expect(FormModel::where('slug', 'form-invalid-validation')->exists())->toBeFalse();
+});
+
+it('berhasil menyimpan tipe radio, checkboxes, dan time', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Choice',
+        'slug' => 'service-choice',
+        'actived' => true,
+    ]);
+    $user = formUser(['form.create', 'form.read']);
+
+    Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('rakaca_service_id', $service->id)
+        ->set('name', 'Form Choice')
+        ->set('slug', 'form-choice')
+        ->set('fields', [
+            ['key' => 'pilihan', 'label' => 'Pilihan', 'type' => 'radio', 'required' => true, 'placeholder' => '', 'options' => ['A', 'B'], 'order' => 1],
+            ['key' => 'centang', 'label' => 'Centang', 'type' => 'checkboxes', 'required' => false, 'placeholder' => '', 'options' => ['X', 'Y'], 'order' => 2],
+            ['key' => 'waktu', 'label' => 'Waktu', 'type' => 'time', 'required' => false, 'placeholder' => '', 'options' => [], 'order' => 3],
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $fields = FormModel::where('slug', 'form-choice')->first()->meta['fields'];
+
+    expect(array_column($fields, 'type'))->toBe(['radio', 'checkboxes', 'time'])
+        ->and($fields[1]['options'])->toBe(['X', 'Y']);
+});
+
+it('menolak field pilihan tanpa opsi', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Empty Options',
+        'slug' => 'service-empty-options',
+        'actived' => true,
+    ]);
+    $user = formUser(['form.create', 'form.read']);
+
+    Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('rakaca_service_id', $service->id)
+        ->set('name', 'Form Empty Options')
+        ->set('slug', 'form-empty-options')
+        ->set('fields', [
+            ['key' => 'pilihan', 'label' => 'Pilihan', 'type' => 'radio', 'required' => false, 'placeholder' => '', 'options' => [], 'order' => 1],
+        ])
+        ->call('save')
+        ->assertHasErrors(['fields.0.options']);
+});
+
+it('menduplikat field dengan key unik dan urutan baru', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Duplicate',
+        'slug' => 'service-duplicate',
+        'actived' => true,
+    ]);
+    $user = formUser(['form.create', 'form.read']);
+
+    $test = Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('fields', [
+            ['id' => (string) Str::ulid(), 'key' => 'nama', 'label' => 'Nama', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => null, 'order' => 1],
+            ['id' => (string) Str::ulid(), 'key' => 'nama_copy', 'label' => 'Nama Copy', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => null, 'order' => 2],
+        ]);
+
+    $test->call('duplicateField', 0);
+
+    $fields = $test->get('fields');
+
+    expect(array_column($fields, 'key'))->toBe(['nama', 'nama_copy_2', 'nama_copy'])
+        ->and(array_column($fields, 'order'))->toBe([1, 2, 3])
+        ->and($fields[1]['label'])->toBe('Nama (Copy)');
+});
+
+it('mengurutkan field dan menomori ulang order', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Sort',
+        'slug' => 'service-sort',
+        'actived' => true,
+    ]);
+    $user = formUser(['form.create', 'form.read']);
+
+    $ids = [(string) Str::ulid(), (string) Str::ulid(), (string) Str::ulid()];
+
+    $test = Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('fields', [
+            ['id' => $ids[0], 'key' => 'a', 'label' => 'A', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => null, 'order' => 1],
+            ['id' => $ids[1], 'key' => 'b', 'label' => 'B', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => null, 'order' => 2],
+            ['id' => $ids[2], 'key' => 'c', 'label' => 'C', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => null, 'order' => 3],
+        ]);
+
+    $test->call('moveField', $ids[2], 0);
+
+    $fields = $test->get('fields');
+
+    expect(array_column($fields, 'key'))->toBe(['c', 'a', 'b'])
+        ->and(array_column($fields, 'order'))->toBe([1, 2, 3]);
+});
+
+it('mengurutkan field respons tanpa mengubah order field utama', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Service Sort Response',
+        'slug' => 'service-sort-response',
+        'actived' => true,
+    ]);
+    $user = formUser(['form.create', 'form.read']);
+
+    $ids = [(string) Str::ulid(), (string) Str::ulid()];
+
+    $test = Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('response_fields', [
+            ['id' => $ids[0], 'key' => 'x', 'label' => 'X', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => null],
+            ['id' => $ids[1], 'key' => 'y', 'label' => 'Y', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => null],
+        ]);
+
+    $test->call('moveResponseField', $ids[1], 0);
+
+    expect(array_column($test->get('response_fields'), 'key'))->toBe(['y', 'x']);
+});
+
 it('berhasil menghapus form via delete', function () {
     $service = RakacaService::create([
         'id' => (string) Str::uuid(),
@@ -187,4 +474,34 @@ it('berhasil menghapus form via delete', function () {
         ->assertDispatched('toast');
 
     expect(FormModel::where('id', $form->id)->exists())->toBeFalse();
+});
+
+it('menolak form kedua untuk layanan yang sudah punya form', function () {
+    $service = RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Srv Satu Form',
+        'slug' => 'srv-satu-form',
+        'actived' => true,
+    ]);
+
+    FormModel::create([
+        'id' => (string) Str::uuid(),
+        'rakaca_service_id' => $service->id,
+        'name' => 'Form Pertama',
+        'slug' => 'form-pertama',
+        'meta' => ['fields' => []],
+        'actived' => true,
+    ]);
+
+    $user = formUser(['form.create', 'form.read']);
+
+    Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('rakaca_service_id', $service->id)
+        ->set('name', 'Form Kedua')
+        ->set('slug', 'form-kedua')
+        ->call('save')
+        ->assertHasErrors(['rakaca_service_id']);
+
+    expect(FormModel::where('rakaca_service_id', $service->id)->count())->toBe(1);
 });

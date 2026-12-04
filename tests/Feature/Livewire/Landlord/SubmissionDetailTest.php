@@ -4,15 +4,18 @@ namespace Paparee\Rakaca\Tests\Feature\Livewire\Landlord;
 
 use App\Models\User;
 use Bale\Core\Models\UserProfile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Mockery;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Submission\Detail;
 use Paparee\Rakaca\Models\ApplicantVerification;
 use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Models\RakacaService;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Services\ApplicantWhatsAppService;
 use Spatie\Permission\Models\Permission;
 
 function landlordDetailFixture(): RakacaSubmission
@@ -143,4 +146,126 @@ it('reject berhasil dengan alasan valid', function () {
     $response = $submission->fresh()->response;
     expect($response)->not->toBeNull()
         ->and($response->rejection_reason)->toBe('Berkas yang dilampirkan tidak sesuai ketentuan.');
+});
+
+it('tombol cek WhatsApp memverifikasi nomor saat diklik', function () {
+    Permission::firstOrCreate(['name' => 'submission.read', 'guard_name' => 'web']);
+
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('submission.read');
+    $this->actingAs($admin);
+
+    $submission = landlordDetailFixture();
+
+    UserProfile::create([
+        'user_uuid' => $submission->user_uuid,
+        'phone' => '081234567890',
+    ]);
+
+    Queue::fake();
+
+    $service = Mockery::mock(ApplicantWhatsAppService::class)->makePartial();
+    $service->shouldReceive('waraReady')->andReturn(true);
+    $service->shouldReceive('verify')->once()->andReturnUsing(function () use ($submission) {
+        ApplicantVerification::create([
+            'user_uuid' => $submission->user_uuid,
+            'phone' => '6281234567890',
+            'is_on_whatsapp' => true,
+            'checked_at' => now(),
+        ]);
+    });
+    app()->instance(ApplicantWhatsAppService::class, $service);
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->assertSee('Belum dicek')
+        ->call('checkWhatsAppVerification')
+        ->assertSee('WhatsApp terverifikasi');
+});
+
+it('menegakkan max_length resolusi termasuk field opsional', function () {
+    foreach (['submission.read', 'submission.update'] as $perm) {
+        Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
+    }
+
+    $admin = User::factory()->create();
+    $admin->givePermissionTo(['submission.read', 'submission.update']);
+    $this->actingAs($admin);
+
+    $submission = landlordDetailFixture();
+    $submission->form->update([
+        'response_form_schema' => [
+            ['key' => 'hasil', 'label' => 'Hasil', 'type' => 'string', 'required' => true, 'placeholder' => '', 'options' => [], 'max_length' => 3],
+            ['key' => 'catatan', 'label' => 'Catatan', 'type' => 'string', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => 2],
+            ['key' => 'jumlah', 'label' => 'Jumlah', 'type' => 'number', 'required' => false, 'placeholder' => '', 'options' => [], 'max_length' => 2],
+        ],
+    ]);
+    $submission->update(['status' => SubmissionStatus::Diproses]);
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->set('selectedAction', 'complete')
+        ->set('resolution.hasil', 'abcd')
+        ->set('resolution.catatan', 'xyz')
+        ->set('resolution.jumlah', '123')
+        ->call('executeAction')
+        ->assertHasErrors(['resolution.hasil', 'resolution.catatan', 'resolution.jumlah']);
+
+    expect($submission->fresh()->status)->toBe(SubmissionStatus::Diproses);
+});
+
+it('menegakkan aturan validasi jawaban pada resolusi dengan pesan kustom', function () {
+    foreach (['submission.read', 'submission.update'] as $perm) {
+        Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
+    }
+
+    $admin = User::factory()->create();
+    $admin->givePermissionTo(['submission.read', 'submission.update']);
+    $this->actingAs($admin);
+
+    $submission = landlordDetailFixture();
+    $submission->form->update([
+        'response_form_schema' => [
+            ['key' => 'hasil', 'label' => 'Hasil', 'type' => 'string', 'required' => true, 'placeholder' => '', 'options' => [],
+                'validation' => ['rule' => 'length', 'min' => 3, 'max' => null, 'value' => null, 'value2' => null, 'message' => 'Hasil minimal tiga karakter.']],
+        ],
+    ]);
+    $submission->update(['status' => SubmissionStatus::Diproses]);
+
+    $test = Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->set('selectedAction', 'complete')
+        ->set('resolution.hasil', 'ab')
+        ->call('executeAction')
+        ->assertHasErrors(['resolution.hasil']);
+
+    expect($test->errors()->first('resolution.hasil'))->toBe('Hasil minimal tiga karakter.')
+        ->and($submission->fresh()->status)->toBe(SubmissionStatus::Diproses);
+});
+
+it('memvalidasi field resolusi radio, checkboxes, dan time', function () {
+    foreach (['submission.read', 'submission.update'] as $perm) {
+        Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
+    }
+
+    $admin = User::factory()->create();
+    $admin->givePermissionTo(['submission.read', 'submission.update']);
+    $this->actingAs($admin);
+
+    $submission = landlordDetailFixture();
+    $submission->form->update([
+        'response_form_schema' => [
+            ['key' => 'pilihan', 'label' => 'Pilihan', 'type' => 'radio', 'required' => true, 'placeholder' => '', 'options' => ['A', 'B']],
+            ['key' => 'centang', 'label' => 'Centang', 'type' => 'checkboxes', 'required' => true, 'placeholder' => '', 'options' => ['X', 'Y']],
+            ['key' => 'waktu', 'label' => 'Waktu', 'type' => 'time', 'required' => false, 'placeholder' => '', 'options' => []],
+        ],
+    ]);
+    $submission->update(['status' => SubmissionStatus::Diproses]);
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->set('selectedAction', 'complete')
+        ->set('resolution.pilihan', 'Z')
+        ->set('resolution.centang', ['W'])
+        ->set('resolution.waktu', '99:99')
+        ->call('executeAction')
+        ->assertHasErrors(['resolution.pilihan', 'resolution.centang.0', 'resolution.waktu']);
+
+    expect($submission->fresh()->status)->toBe(SubmissionStatus::Diproses);
 });

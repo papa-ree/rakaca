@@ -5,6 +5,7 @@ namespace Paparee\Rakaca\Models;
 use Bale\Core\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RakacaService extends Model
 {
@@ -20,6 +21,7 @@ class RakacaService extends Model
         'color',
         'description',
         'sla_days',
+        'rakaca_service_group_id',
         'actived',
     ];
 
@@ -39,6 +41,13 @@ class RakacaService extends Model
      * N+1; satu subquery per baris ditangani Eloquent.
      */
     protected $withCount = ['forms'];
+
+    protected $with = ['group'];
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(RakacaServiceGroup::class, 'rakaca_service_group_id', 'id');
+    }
 
     public function persons()
     {

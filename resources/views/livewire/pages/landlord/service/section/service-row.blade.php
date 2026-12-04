@@ -14,6 +14,16 @@
         </div>
     </td>
     <td class="px-3 py-4 text-sm text-gray-500">
+        @if($record->group)
+            <span class="inline-flex items-center gap-x-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 dark:border-gray-600 dark:bg-gray-700/50 dark:text-gray-300">
+                <x-lucide-folder class="w-3.5 h-3.5" />
+                {{ $record->group->name }}
+            </span>
+        @else
+            <span class="text-xs text-gray-400 dark:text-gray-500">{{ __('Tanpa group') }}</span>
+        @endif
+    </td>
+    <td class="px-3 py-4 text-sm text-gray-500">
         <span
             class="text-xs font-mono bg-slate-100 dark:bg-slate-800/50 px-2 py-1 rounded text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
             {{ $record->slug }}

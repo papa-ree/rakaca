@@ -12,6 +12,7 @@ use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\RakacaSubmission;
 use Paparee\Rakaca\Models\RakacaSubmissionUpload;
 use Paparee\Rakaca\Services\TicketWorkflowService;
+use Paparee\Rakaca\Support\FieldValidation;
 use Paparee\Rakaca\Support\SubmissionStorage;
 
 #[Layout('rakaca::layouts.app')]
@@ -51,6 +52,21 @@ class Edit extends Component
         $this->submission = $submission->load(['form', 'uploads', 'response']);
         $this->items = $submission->items['data'] ?? [];
         $this->surat = $submission->items['srikandi'] ?? null;
+
+        // Field yang ditambahkan setelah pengajuan dibuat belum punya nilai.
+        foreach ($this->submission->form?->meta['fields'] ?? [] as $field) {
+            $key = $field['key'] ?? null;
+
+            if ($key === null || $key === '' || array_key_exists($key, $this->items) || ($field['type'] ?? 'string') === 'information') {
+                continue;
+            }
+
+            $this->items[$key] = match ($field['type'] ?? 'string') {
+                'checkbox' => false,
+                'checkboxes' => [],
+                default => '',
+            };
+        }
     }
 
     protected function rules(): array
@@ -64,6 +80,7 @@ class Edit extends Component
             foreach ($this->submission->form->meta['fields'] as $field) {
                 $type = $field['type'] ?? 'string';
                 $required = $field['required'] ?? false;
+                $maxLength = FieldValidation::maxLength($field) ?? 0;
 
                 if ($type === 'information') {
                     continue;
@@ -86,20 +103,37 @@ class Edit extends Component
                     } else {
                         $rule = 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip';
                     }
-                } elseif ($type === 'select') {
+                } elseif (in_array($type, ['select', 'radio'], true)) {
                     $options = $field['options'] ?? [];
                     $rule = ! empty($options)
                         ? ($required ? 'required|string|in:'.implode(',', $options) : 'nullable|string|in:'.implode(',', $options))
                         : ($required ? 'required|string|max:10000' : 'nullable|string|max:10000');
+                } elseif ($type === 'checkboxes') {
+                    $options = $field['options'] ?? [];
+                    $rule = $required ? 'required|array|min:1' : 'nullable|array';
+                    if (! empty($options)) {
+                        $rules["items.{$field['key']}.*"] = 'string|in:'.implode(',', $options);
+                    }
+                } elseif ($type === 'time') {
+                    $rule = $required ? 'required|date_format:H:i' : 'nullable|date_format:H:i';
                 } else {
+                    $prefix = $required ? 'required' : 'nullable';
                     $rule = match ($type) {
-                        'number' => $required ? 'required|numeric' : 'nullable|numeric',
-                        'email' => $required ? 'required|email|max:255' : 'nullable|email|max:255',
-                        default => $required ? 'required|string|max:10000' : 'nullable|string|max:10000',
+                        'number' => $maxLength > 0
+                            ? $prefix.'|numeric|digits_between:1,'.$maxLength
+                            : $prefix.'|numeric',
+                        'email' => $prefix.'|email|max:255',
+                        default => $prefix.'|string|max:'.($maxLength > 0 ? $maxLength : 10000),
                     };
                 }
 
-                $rules["items.{$field['key']}"] = $rule;
+                $constraints = is_array($rule) ? $rule : explode('|', $rule);
+
+                if ($constraint = FieldValidation::constraints($field)) {
+                    $constraints[] = $constraint;
+                }
+
+                $rules["items.{$field['key']}"] = $constraints;
             }
         }
 

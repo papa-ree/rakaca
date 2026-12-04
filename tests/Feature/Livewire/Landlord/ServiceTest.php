@@ -5,10 +5,12 @@ namespace Paparee\Rakaca\Tests\Feature\Livewire\Landlord;
 use App\Models\User;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Paparee\Rakaca\Livewire\Pages\Guest\Dashboard\Section\ServiceList;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Service\Form as ServiceForm;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Service\Index as ServiceIndex;
 use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Models\RakacaService;
+use Paparee\Rakaca\Models\RakacaServiceGroup;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
@@ -141,7 +143,7 @@ it('berhasil mengupdate service', function () {
 });
 
 it('mewarnai card layanan guest sesuai token warna', function () {
-    RakacaService::create([
+    $service = RakacaService::create([
         'id' => (string) Str::uuid(),
         'name' => 'Layanan Teal',
         'slug' => 'layanan-teal-card',
@@ -150,7 +152,16 @@ it('mewarnai card layanan guest sesuai token warna', function () {
         'actived' => true,
     ]);
 
-    Livewire::test(\Paparee\Rakaca\Livewire\Pages\Guest\Dashboard\Section\ServiceList::class)
+    Form::create([
+        'id' => (string) Str::uuid(),
+        'rakaca_service_id' => $service->id,
+        'name' => 'Form Teal',
+        'slug' => 'form-teal-card',
+        'meta' => ['fields' => []],
+        'actived' => true,
+    ]);
+
+    Livewire::test(ServiceList::class)
         ->assertSee('from-teal-500')
         ->assertSee('group-hover:text-teal-600');
 });
@@ -216,6 +227,97 @@ it('menolak SLA di luar rentang 1 sampai 365 hari', function (string $value) {
         ->call('save')
         ->assertHasErrors(['sla_days']);
 })->with(['0', '366', '1.5']);
+
+it('membuat dan memperbarui group layanan dari halaman service', function () {
+    $user = serviceUser(['service.read', 'service.create', 'service.update']);
+
+    Livewire::actingAs($user)
+        ->test(ServiceIndex::class)
+        ->call('createGroup')
+        ->set('groupName', 'Infrastruktur')
+        ->set('groupSlug', 'infrastruktur')
+        ->set('groupDescription', 'Layanan dasar')
+        ->call('saveGroup')
+        ->assertHasNoErrors();
+
+    $group = RakacaServiceGroup::where('slug', 'infrastruktur')->first();
+    expect($group)->not->toBeNull()
+        ->and($group->name)->toBe('Infrastruktur');
+
+    Livewire::actingAs($user)
+        ->test(ServiceIndex::class)
+        ->call('editGroup', $group->id)
+        ->set('groupName', 'Infrastruktur Jaringan')
+        ->call('saveGroup')
+        ->assertHasNoErrors();
+
+    expect($group->fresh()->name)->toBe('Infrastruktur Jaringan');
+});
+
+it('menyimpan group pada service', function () {
+    $group = RakacaServiceGroup::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Aplikasi',
+        'slug' => 'aplikasi',
+        'actived' => true,
+    ]);
+
+    $user = serviceUser(['service.create', 'service.read']);
+
+    Livewire::actingAs($user)
+        ->test(ServiceForm::class)
+        ->set('name', 'Layanan Aplikasi')
+        ->set('slug', 'layanan-aplikasi')
+        ->set('rakaca_service_group_id', $group->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(RakacaService::where('slug', 'layanan-aplikasi')->value('rakaca_service_group_id'))->toBe($group->id);
+});
+
+it('menolak hapus group yang masih memiliki layanan', function () {
+    $group = RakacaServiceGroup::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Masih Dipakai',
+        'slug' => 'masih-dipakai',
+        'actived' => true,
+    ]);
+
+    RakacaService::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Layanan Terkait',
+        'slug' => 'layanan-terkait',
+        'rakaca_service_group_id' => $group->id,
+        'actived' => true,
+    ]);
+
+    $user = serviceUser(['service.read', 'service.delete']);
+
+    Livewire::actingAs($user)
+        ->test(ServiceIndex::class)
+        ->call('deleteGroup', $group->id)
+        ->assertDispatched('toast');
+
+    expect(RakacaServiceGroup::whereKey($group->id)->exists())->toBeTrue();
+});
+
+it('menghapus group yang tidak memiliki layanan', function () {
+    $group = RakacaServiceGroup::create([
+        'id' => (string) Str::uuid(),
+        'name' => 'Kosong',
+        'slug' => 'kosong',
+        'actived' => true,
+    ]);
+
+    $user = serviceUser(['service.read', 'service.delete']);
+
+    Livewire::actingAs($user)
+        ->test(ServiceIndex::class)
+        ->call('deleteGroup', $group->id)
+        ->assertDispatched('toast');
+
+    expect(RakacaServiceGroup::whereKey($group->id)->exists())->toBeFalse();
+});
 
 it('menampilkan indikator sudah dan belum punya form pada tabel service', function () {
     $withForm = RakacaService::create([
