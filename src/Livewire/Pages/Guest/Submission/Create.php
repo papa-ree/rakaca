@@ -3,6 +3,9 @@
 namespace Paparee\Rakaca\Livewire\Pages\Guest\Submission;
 
 use Bale\Core\Support\Sanitize;
+use Bale\Nawasara\Models\NawasaraEndpoint;
+use Bale\Nawasara\Services\NawasaraClient;
+use Bale\Nawasara\Services\PreflightResult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -46,6 +49,12 @@ class Create extends Component
     public string $form_id = '';
 
     public array $items = [];
+
+    /** Hasil preflight per key field: value, available, reason, error, status. */
+    public array $preflight = [];
+
+    /** Form lengkap sudah pernah dibuka lewat pemeriksaan; edit nilai tidak menyembunyikannya lagi. */
+    public bool $preflightUnlocked = false;
 
     public array $uploads = [];
 
@@ -173,6 +182,9 @@ class Create extends Component
 
     public function updatedFormId($value)
     {
+        $this->preflight = [];
+        $this->preflightUnlocked = false;
+
         if (empty($value)) {
             $this->selectedForm = null;
             $this->items = [];
@@ -196,6 +208,124 @@ class Create extends Component
                 };
             }
         }
+    }
+
+    public function updatedItems($value, $key): void
+    {
+        // Nilai berubah = hasil lama tidak lagi mewakili input, pemeriksaan diulang.
+        unset($this->preflight[$key]);
+    }
+
+    /** Field yang memerlukan pemeriksaan Nawasara sebelum form bisa dikirim. */
+    public function preflightFields(): array
+    {
+        $fields = [];
+
+        foreach ($this->selectedForm?->meta['fields'] ?? [] as $field) {
+            if (($field['preflight_endpoint_id'] ?? '') === '') {
+                continue;
+            }
+
+            $fields[$field['key']] = $field;
+        }
+
+        return $fields;
+    }
+
+    public function preflightPassed(): bool
+    {
+        foreach ($this->preflightFields() as $key => $field) {
+            $value = trim((string) ($this->items[$key] ?? ''));
+
+            if ($value === '') {
+                if ($field['required'] ?? false) {
+                    return false;
+                }
+
+                continue;
+            }
+
+            $result = $this->preflight[$key] ?? null;
+
+            if (! is_array($result)
+                || ($result['value'] ?? null) !== $value
+                || ($result['error'] ?? null) !== null
+                || ($result['available'] ?? null) !== true) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function checkPreflight(): void
+    {
+        $this->resetErrorBag('preflight');
+
+        foreach (array_keys($this->preflightFields()) as $key) {
+            $this->validateOnly("items.{$key}");
+        }
+
+        if (! $this->runPreflight()) {
+            $this->addError('preflight', __('Periksa kembali isian yang ditandai sebelum melanjutkan.'));
+
+            return;
+        }
+
+        $this->preflightUnlocked = true;
+    }
+
+    public function ubahPreflight(): void
+    {
+        $this->preflight = [];
+        $this->resetErrorBag('preflight');
+    }
+
+    /** Jalankan pemeriksaan untuk semua field preflight; simpan hasil per key. */
+    protected function runPreflight(): bool
+    {
+        $passed = true;
+
+        foreach ($this->preflightFields() as $key => $field) {
+            $value = trim((string) ($this->items[$key] ?? ''));
+
+            if ($value === '') {
+                unset($this->preflight[$key]);
+
+                if ($field['required'] ?? false) {
+                    $passed = false;
+                }
+
+                continue;
+            }
+
+            $result = $this->checkValue($field, $value);
+
+            $this->preflight[$key] = ['value' => $value] + $result->toArray();
+
+            if (! $result->passed()) {
+                $passed = false;
+            }
+        }
+
+        return $passed;
+    }
+
+    protected function checkValue(array $field, string $value): PreflightResult
+    {
+        $model = NawasaraEndpoint::class;
+
+        if (! class_exists($model)) {
+            return new PreflightResult(null, null, __('Pemeriksaan Nawasara tidak tersedia.'), 0);
+        }
+
+        $endpoint = $model::with('connection')->find($field['preflight_endpoint_id'] ?? '');
+
+        if ($endpoint === null) {
+            return new PreflightResult(null, null, __('Endpoint pemeriksaan tidak ditemukan.'), 0);
+        }
+
+        return app(NawasaraClient::class)->check($endpoint, $value);
     }
 
     public function pilihUpload(): void
@@ -353,6 +483,13 @@ class Create extends Component
     {
         $this->validate();
 
+        // Server-side re-check: nilai bisa berubah setelah pemeriksaan di UI.
+        if ($this->preflightFields() !== [] && ! $this->runPreflight()) {
+            $this->addError('preflight', __('Isian yang perlu diperiksa belum lolos. Periksa ulang dan coba lagi.'));
+
+            return;
+        }
+
         if ($this->source === 'srikandi' && ! $this->surat) {
             $this->addError('source', __('Pilih salah satu surat yang ditemukan.'));
 
@@ -399,6 +536,11 @@ class Create extends Component
         // Salinan metadata surat; baris Srikandi bisa berubah/hilang kapan saja.
         if ($this->surat) {
             $items['srikandi'] = $this->surat;
+        }
+
+        // Jejak hasil preflight untuk audit; view detail hanya membaca items['data'].
+        if ($this->preflight !== []) {
+            $items['_preflight'] = $this->preflight;
         }
 
         $submission = RakacaSubmission::create([
@@ -481,6 +623,8 @@ class Create extends Component
     {
         return view('rakaca::livewire.pages.guest.submission.create', [
             'pickerItems' => $this->pickerItems(),
+            'preflightFields' => $this->preflightFields(),
+            'preflightPassed' => $this->preflightPassed(),
             ...$this->selectionData(),
         ]);
     }

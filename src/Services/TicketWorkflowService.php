@@ -15,6 +15,8 @@ final class TicketWorkflowService
 
     public function submitFiles(): bool
     {
+        $first = $this->submission->status === SubmissionStatus::MenungguBerkas;
+
         $this->transitionTo(
             SubmissionStatus::SiapDireview,
             function () {
@@ -25,7 +27,7 @@ final class TicketWorkflowService
             }
         );
 
-        return $this->notify(includeOfficers: true);
+        return $this->notify(includeOfficers: true, confirmApplicant: $first);
     }
 
     public function takeOver(): void
@@ -125,9 +127,9 @@ final class TicketWorkflowService
         ]);
     }
 
-    private function notify(bool $includeOfficers = false): bool
+    private function notify(bool $includeOfficers = false, bool $confirmApplicant = false): bool
     {
-        return app(SubmissionNotifier::class)->notify($this->submission, $includeOfficers);
+        return app(SubmissionNotifier::class)->notify($this->submission, $includeOfficers, confirmApplicant: $confirmApplicant);
     }
 
     /**

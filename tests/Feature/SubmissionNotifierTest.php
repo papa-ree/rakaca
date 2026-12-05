@@ -94,6 +94,41 @@ it('submitFiles mengirim ke pemohon dan nomor petugas', function () {
     );
 });
 
+it('pengajuan pertama menanyakan konfirmasi hanya ke pemohon', function () {
+    NotificationDestination::query()->create([
+        'type' => 'phone',
+        'value' => '081200000001',
+        'is_active' => true,
+    ]);
+
+    $submission = submissionNotifierFixture();
+
+    rakacaWorkflow($submission)->submitFiles();
+
+    NotificationFacade::assertSentOnDemand(
+        SubmissionStatusChanged::class,
+        fn ($notification, $channels, $notifiable) => $notifiable->routes['wara'] === '6281234567890'
+            && str_contains($notification->toWara($notifiable), 'cukup balas "ya"')
+    );
+    NotificationFacade::assertSentOnDemand(
+        SubmissionStatusChanged::class,
+        fn ($notification, $channels, $notifiable) => $notifiable->routes['wara'] === '6281200000001'
+            && ! str_contains($notification->toWara($notifiable), 'cukup balas "ya"')
+    );
+});
+
+it('kirim ulang setelah revisi tidak menanyakan konfirmasi lagi', function () {
+    $submission = submissionNotifierFixture();
+    $submission->update(['status' => SubmissionStatus::MenungguRevisi]);
+
+    rakacaWorkflow($submission)->submitFiles();
+
+    NotificationFacade::assertSentOnDemand(
+        SubmissionStatusChanged::class,
+        fn ($notification, $channels, $notifiable) => ! str_contains($notification->toWara($notifiable), 'cukup balas "ya"')
+    );
+});
+
 it('requestRevision hanya mengirim ke pemohon', function () {
     NotificationDestination::query()->create([
         'type' => 'phone',

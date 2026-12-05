@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Crypt;
 use Paparee\Rakaca\Casts\SubmissionStatusCast;
 use Paparee\Rakaca\Enums\SubmissionStatus;
+use Paparee\Rakaca\Jobs\FillApplicantNip;
 use Paparee\Rakaca\Services\ApplicantWhatsAppService;
 
 class RakacaSubmission extends Model
@@ -60,6 +61,11 @@ class RakacaSubmission extends Model
             // dipakai tombol chat di halaman detail.
             app(ApplicantWhatsAppService::class)->queueVerification($submission->user);
 
+            // Fallback NIP: kolom username dipakai saat NIP belum pernah diisi.
+            if ($submission->user !== null && blank($submission->user->nip)) {
+                FillApplicantNip::dispatch((string) $submission->user->uuid);
+            }
+
             if (! class_exists(ConversationService::class) || blank(config('samvada.index_key'))) {
                 return;
             }
@@ -70,11 +76,14 @@ class RakacaSubmission extends Model
                 return;
             }
 
+            $service = $submission->form?->service?->name;
+
             app(ConversationService::class)->seed(
                 'rakaca_submission',
                 (string) $submission->getKey(),
                 $phone,
-                'Pengajuan '.$submission->code.' diterima.',
+                'Pengajuan '.$submission->code.' dari '.$submission->applicant_name
+                    .($service ? ' untuk layanan '.$service : '').' diterima.',
             );
         });
 

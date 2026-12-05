@@ -18,7 +18,7 @@ final class SubmissionNotifier
      *
      * @return bool false hanya bila nomor pemohon kosong.
      */
-    public function notify(RakacaSubmission $submission, bool $includeOfficers = false, bool $slaReminder = false): bool
+    public function notify(RakacaSubmission $submission, bool $includeOfficers = false, bool $slaReminder = false, bool $confirmApplicant = false): bool
     {
         if (! config('rakaca.notify.enabled')) {
             return true;
@@ -63,9 +63,14 @@ final class SubmissionNotifier
         if ($recipients !== []) {
             try {
                 $notification = new SubmissionStatusChanged($submission, $slaReminder);
+                $applicantNotification = $confirmApplicant
+                    ? new SubmissionStatusChanged($submission, $slaReminder, true)
+                    : $notification;
 
                 foreach ($recipients as $phone) {
-                    Notification::route('wara', $phone)->notify($notification);
+                    Notification::route('wara', $phone)->notify(
+                        $applicant !== null && $phone === $applicant ? $applicantNotification : $notification
+                    );
                 }
             } catch (Throwable $e) {
                 Log::warning('Rakaca: gagal mengirim notifikasi WhatsApp.', [

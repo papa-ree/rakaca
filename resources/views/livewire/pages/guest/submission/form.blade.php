@@ -72,166 +72,152 @@
 
                     {{-- Dynamic Fields --}}
                     @if ($selectedForm && $selectedForm->meta && isset($selectedForm->meta['fields']))
-                        <div class="pt-6 border-t border-gray-100 dark:border-gray-700">
-                            <div class="flex items-center gap-3 mb-5">
-                                <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-xl">
-                                    <x-lucide-list class="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                                </div>
-                                <div>
-                                    <h3 class="text-base font-bold text-gray-900 dark:text-white">{{ __('Isi Formulir') }}</h3>
-                                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Lengkapi data berikut') }}</p>
-                                </div>
-                            </div>
+                        @php
+                            $hasPreflight = $preflightFields !== [];
+                            $hasOtherFields = collect($selectedForm->meta['fields'])->contains(
+                                fn ($f) => ! isset($preflightFields[$f['key'] ?? ''])
+                            );
+                            $showOtherFields = $hasOtherFields && (! $hasPreflight || $preflightUnlocked);
+                        @endphp
 
-                            <div class="space-y-4 sm:space-y-5">
-                                @foreach ($selectedForm->meta['fields'] as $field)
-                                    @php $maxLength = \Paparee\Rakaca\Support\FieldValidation::maxLength($field); @endphp
-                                    @if (($field['type'] ?? 'string') === 'information')
-                                        <div class="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-800/40 dark:bg-indigo-900/10">
-                                            <x-lucide-info class="mt-0.5 size-4 shrink-0 text-indigo-600 dark:text-indigo-300" />
-                                            <div class="min-w-0">
-                                                <p class="text-sm font-semibold leading-relaxed text-indigo-900 dark:text-indigo-200">{{ __($field['label']) }}</p>
-                                                @if(!empty($field['placeholder']))
-                                                    <p class="mt-0.5 text-xs leading-relaxed text-indigo-900/80 dark:text-indigo-200/80">{{ __($field['placeholder']) }}</p>
-                                                @endif
-                                            </div>
+                        @if ($hasPreflight)
+                            <section class="rounded-2xl border border-gray-200 bg-gray-50/60 p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800/40"
+                                aria-labelledby="preflight-heading">
+                                <div class="flex items-start gap-3">
+                                    <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                                        <x-lucide-shield-check class="size-5" />
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <h3 id="preflight-heading" class="text-sm font-semibold text-gray-900 dark:text-white">
+                                            {{ __('Pemeriksaan Awal') }}
+                                        </h3>
+                                        <p class="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                                            {{ __('Isi data berikut, lalu periksa ketersediaannya. Formulir lengkap terbuka setelah pemeriksaan lolos.') }}
+                                        </p>
+                                    </div>
+                                    @if ($preflightPassed)
+                                        <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-teal-100 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:border-teal-800/40 dark:bg-teal-900/20 dark:text-teal-300">
+                                            <x-lucide-check class="size-3" />
+                                            {{ __('Lolos') }}
+                                        </span>
+                                    @endif
+                                </div>
+
+                                @if ($preflightPassed)
+                                    <div class="mt-4 rounded-xl border border-teal-200 bg-teal-50/60 p-4 dark:border-teal-800/40 dark:bg-teal-900/10"
+                                        role="status" aria-live="polite">
+                                        <div class="flex flex-wrap items-center justify-between gap-3">
+                                            <p class="flex items-center gap-2 text-sm font-semibold text-teal-800 dark:text-teal-200">
+                                                <x-lucide-check-circle-2 class="size-5 shrink-0" />
+                                                {{ __('Semua isian lolos pemeriksaan.') }}
+                                            </p>
+                                            <button type="button" wire:click="ubahPreflight"
+                                                class="rounded-md text-xs font-semibold text-purple-600 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 dark:text-purple-400">
+                                                {{ __('Ubah') }}
+                                            </button>
                                         </div>
-                                        @continue
+                                        <dl class="mt-3 space-y-1.5">
+                                            @foreach ($preflightFields as $key => $pf)
+                                                <div class="flex flex-wrap items-baseline gap-x-2 text-xs">
+                                                    <dt class="font-medium text-teal-900 dark:text-teal-200">{{ __($pf['label']) }}:</dt>
+                                                    <dd class="break-all font-mono text-teal-800 dark:text-teal-300">{{ $items[$key] ?? '' }}</dd>
+                                                </div>
+                                            @endforeach
+                                        </dl>
+                                    </div>
+                                @else
+                                    @if ($preflightUnlocked)
+                                        <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/40 dark:bg-amber-900/20 dark:text-amber-300"
+                                            role="status" aria-live="polite">
+                                            {{ __('Periksa ulang setelah mengubah nilai, lalu kirim pengajuan.') }}
+                                        </p>
                                     @endif
 
-                                    <div class="space-y-1.5">
-                                        <x-core::label :for="'items_' . $field['key']" class="text-sm font-medium">
-                                            {{ __($field['label']) }}
-                                            @if(!empty($field['required']))<span class="text-red-500 ml-0.5">*</span>@endif
-                                        </x-core::label>
+                                    <div class="mt-4 space-y-4">
+                                        @foreach ($preflightFields as $field)
+                                            @include('rakaca::livewire.pages.guest.submission.section._field', ['field' => $field])
 
-                                        @if ($field['type'] === 'string')
-                                            <x-core::input
-                                                :id="'items_' . $field['key']"
-                                                type="text"
-                                                class="block w-full rounded-xl py-3"
-                                                wire:model="items.{{ $field['key'] }}"
-                                                :maxlength="$maxLength"
-                                                :placeholder="__($field['placeholder'] ?? '')"
-                                            />
-
-                                        @elseif ($field['type'] === 'textarea')
-                                            <x-core::textarea
-                                                :id="'items_' . $field['key']"
-                                                class="block w-full rounded-xl"
-                                                wire:model="items.{{ $field['key'] }}"
-                                                :maxlength="$maxLength"
-                                                :placeholder="__($field['placeholder'] ?? '')"
-                                                rows="4"
-                                            />
-
-                                        @elseif ($field['type'] === 'number')
-                                            <x-core::input
-                                                :id="'items_' . $field['key']"
-                                                type="text"
-                                                inputmode="numeric"
-                                                class="block w-full rounded-xl py-3"
-                                                wire:model="items.{{ $field['key'] }}"
-                                                x-mask="{{ str_repeat('9', $maxLength ?? 30) }}"
-                                                :placeholder="__($field['placeholder'] ?? '')"
-                                            />
-
-                                        @elseif ($field['type'] === 'email')
-                                            <x-core::input
-                                                :id="'items_' . $field['key']"
-                                                type="email"
-                                                inputmode="email"
-                                                class="block w-full rounded-xl py-3"
-                                                wire:model="items.{{ $field['key'] }}"
-                                                :placeholder="__($field['placeholder'] ?? '')"
-                                            />
-
-                                        @elseif ($field['type'] === 'date')
-                                            <x-core::date-picker
-                                                :model="'items.' . $field['key']"
-                                                :name="'items_' . $field['key']"
-                                                mode="date"
-                                            />
-
-                                        @elseif (in_array($field['type'], ['select', 'radio'], true))
-                                            @if ($field['type'] === 'select')
-                                                <x-core::select-dropdown
-                                                    :model="'items.' . $field['key']"
-                                                    :items="collect($field['options'] ?? [])->map(fn ($option) => ['value' => $option, 'label' => $option])->values()->all()"
-                                                    labelField="label"
-                                                    valueField="value"
-                                                    :key-prefix="$field['key'] . '-'"
-                                                    :id="'items_' . $field['key']"
-                                                    :placeholder="__('Pilih')" />
-                                            @else
-                                                <div class="space-y-1" role="radiogroup" aria-label="{{ __($field['label']) }}">
-                                                    @foreach($field['options'] ?? [] as $option)
-                                                        <label class="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60">
-                                                            <input type="radio" value="{{ $option }}" wire:model="items.{{ $field['key'] }}"
-                                                                class="size-4 border-gray-300 text-purple-600 focus:ring-2 focus:ring-purple-500 dark:border-gray-600 dark:bg-gray-800" />
-                                                            <span class="text-sm text-gray-700 dark:text-gray-300">{{ $option }}</span>
-                                                        </label>
-                                                    @endforeach
-                                                </div>
+                                            @php $result = $preflight[$field['key']] ?? null; @endphp
+                                            @if (is_array($result))
+                                                @if (($result['error'] ?? null) !== null)
+                                                    <p class="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400" role="status" aria-live="polite">
+                                                        <x-lucide-alert-triangle class="mt-0.5 size-3.5 shrink-0" />
+                                                        <span>{{ $result['error'] }}</span>
+                                                    </p>
+                                                @elseif (($result['available'] ?? null) === true)
+                                                    <p class="flex items-center gap-1.5 text-xs font-medium text-teal-600 dark:text-teal-400" role="status" aria-live="polite">
+                                                        <x-lucide-check-circle-2 class="size-3.5 shrink-0" />
+                                                        {{ __('Tersedia dan lolos pemeriksaan.') }}
+                                                    </p>
+                                                @else
+                                                    <p class="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400" role="status" aria-live="polite">
+                                                        <x-lucide-x-circle class="mt-0.5 size-3.5 shrink-0" />
+                                                        <span>
+                                                            {{ __('Tidak tersedia.') }}
+                                                            @if (! empty($result['reason']))
+                                                                ({{ $result['reason'] }})
+                                                            @endif
+                                                        </span>
+                                                    </p>
+                                                @endif
                                             @endif
-
-                                        @elseif ($field['type'] === 'checkboxes')
-                                            <div class="space-y-1" role="group" aria-label="{{ __($field['label']) }}">
-                                                @foreach($field['options'] ?? [] as $option)
-                                                    <label class="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60">
-                                                        <x-core::checkbox value="{{ $option }}" wire:model="items.{{ $field['key'] }}" />
-                                                        <span class="text-sm text-gray-700 dark:text-gray-300">{{ $option }}</span>
-                                                    </label>
-                                                @endforeach
-                                            </div>
-
-                                        @elseif ($field['type'] === 'time')
-                                            <x-core::input
-                                                :id="'items_' . $field['key']"
-                                                type="time"
-                                                class="block w-full rounded-xl py-3"
-                                                wire:model="items.{{ $field['key'] }}"
-                                            />
-
-                                        @elseif ($field['type'] === 'checkbox')
-                                            <label class="flex items-center gap-3 py-2.5 px-1 cursor-pointer min-h-[44px]">
-                                                <x-core::checkbox
-                                                    :id="'items_' . $field['key']"
-                                                    wire:model="items.{{ $field['key'] }}"
-                                                />
-                                                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __($field['placeholder'] ?? $field['label']) }}</span>
-                                            </label>
-
-                                        @elseif ($field['type'] === 'file')
-                                            @continue($source === 'srikandi')
-                                            <input
-                                                type="file"
-                                                id="items_{{ $field['key'] }}"
-                                                wire:model="items.{{ $field['key'] }}"
-                                                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                                                class="block w-full text-sm file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 dark:file:bg-purple-900/30 dark:file:text-purple-300 hover:file:bg-purple-100 dark:hover:file:bg-purple-900/40 file:cursor-pointer cursor-pointer py-1"
-                                            />
-                                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('PDF/JPG/PNG/DOC, max 10MB') }}</p>
-                                        @endif
-
-                                        @if($maxLength !== null)
-                                            <p class="text-xs text-gray-500 dark:text-gray-400">
-                                                {{ ($field['type'] ?? 'string') === 'number'
-                                                    ? __('Maks. :n digit', ['n' => $maxLength])
-                                                    : __('Maks. :n karakter', ['n' => $maxLength]) }}
-                                            </p>
-                                        @endif
-
-                                        <x-core::input-error :for="'items.' . $field['key']" />
-                                        @if (($field['type'] ?? '') === 'checkboxes')
-                                            <x-core::input-error :for="'items.' . $field['key'] . '.*'" />
-                                        @endif
+                                        @endforeach
                                     </div>
-                                @endforeach
+
+                                    <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                                        <x-core::button type="button" wire:click="checkPreflight" spinner="checkPreflight"
+                                            label="{{ __('Periksa Ketersediaan') }}" class="w-full justify-center sm:w-auto">
+                                            <x-slot name="icon"><x-lucide-search class="w-4 h-4" /></x-slot>
+                                        </x-core::button>
+                                        <span wire:loading wire:target="checkPreflight"
+                                            class="text-xs text-gray-500 dark:text-gray-400">
+                                            {{ __('Sedang memeriksa…') }}
+                                        </span>
+                                    </div>
+                                    <x-core::input-error for="preflight" class="mt-2" />
+                                @endif
+                            </section>
+                        @endif
+
+                        @if ($showOtherFields)
+                            <div class="space-y-4 border-t border-gray-100 pt-6 dark:border-gray-700">
+                                <div class="mb-5 flex items-center gap-3">
+                                    <div class="rounded-xl bg-purple-100 p-2.5 dark:bg-purple-900/30">
+                                        <x-lucide-list class="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                                    </div>
+                                    <div>
+                                        <h3 class="text-base font-bold text-gray-900 dark:text-white">{{ __('Isi Formulir') }}</h3>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Lengkapi data berikut') }}</p>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-4 sm:space-y-5">
+                                    @foreach ($selectedForm->meta['fields'] as $field)
+                                        @php
+                                            $isPreflight = isset($preflightFields[$field['key']]);
+                                        @endphp
+                                        @if (($field['type'] ?? 'string') === 'information')
+                                            <div class="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-800/40 dark:bg-indigo-900/10">
+                                                <x-lucide-info class="mt-0.5 size-4 shrink-0 text-indigo-600 dark:text-indigo-300" />
+                                                <div class="min-w-0">
+                                                    <p class="text-sm font-semibold leading-relaxed text-indigo-900 dark:text-indigo-200">{{ __($field['label']) }}</p>
+                                                    @if(!empty($field['placeholder']))
+                                                        <p class="mt-0.5 text-xs leading-relaxed text-indigo-900/80 dark:text-indigo-200/80">{{ __($field['placeholder']) }}</p>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                            @continue
+                                        @endif
+
+                                        @continue($isPreflight)
+                                        @include('rakaca::livewire.pages.guest.submission.section._field', ['field' => $field])
+                                    @endforeach
+                                </div>
                             </div>
+                        @endif
 
                             {{-- Sumber Berkas: pilih salah satu. Alpine memberi respons instan, server tetap sumber kebenaran. --}}
-                            <div class="mt-6 pt-6 border-t border-gray-100 dark:border-gray-700 space-y-4" x-data="{ mode: '{{ $source }}' }">
+                            <div @class(['mt-6 pt-6 border-t border-gray-100 dark:border-gray-700 space-y-4', 'hidden' => $hasPreflight && ! $preflightUnlocked]) x-data="{ mode: '{{ $source }}' }">
                                 <div>
                                     <h4 class="text-sm font-bold text-gray-900 dark:text-white">{{ __('Sumber Berkas') }}</h4>
                                     <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Pilih salah satu: unggah berkas sendiri atau gunakan surat dari Srikandi.') }}</p>
@@ -341,13 +327,17 @@
                                     <x-core::input-error for="uploads.*" class="mt-1" />
                                 </div>
                             </div>
-                        </div>
                     @endif
 
                     {{-- Actions --}}
+                    @if ($preflightFields !== [] && ! $preflightPassed)
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            {{ __('Selesaikan pemeriksaan awal di atas untuk mengirim pengajuan.') }}
+                        </p>
+                    @endif
                     <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-6 border-t border-gray-100 dark:border-gray-700">
                         <x-core::secondary-button link href="{{ $cancelRoute }}" label="{{ __('Batal') }}" class="w-full sm:w-auto justify-center" />
-                        <x-core::button type="submit" spinner="save" label="{{ $submitLabel }}" class="w-full sm:w-auto justify-center" :disabled="! $selectedForm">
+                        <x-core::button type="submit" spinner="save" label="{{ $submitLabel }}" class="w-full sm:w-auto justify-center" :disabled="! $selectedForm || ! $preflightPassed">
                             <x-slot name="icon"><x-lucide-send class="w-4 h-4" /></x-slot>
                         </x-core::button>
                     </div>

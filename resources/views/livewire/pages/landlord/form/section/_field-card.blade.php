@@ -99,6 +99,28 @@
                     <x-core::input type="text" class="block w-full" x-model="field.key" placeholder="nama_lengkap" />
                 </div>
 
+                @if ($allowPreflight ?? false)
+                    @php
+                        $endpointOptions = $preflightEndpoints ?? [];
+                    @endphp
+                    <div class="space-y-1.5" x-show="['string', 'email'].includes(field.type)">
+                        <x-core::label :value="__('Pemeriksaan Nawasara')" />
+                        <select x-model="field.preflight_endpoint_id"
+                            aria-label="{{ __('Endpoint pemeriksaan') }}"
+                            class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+                            <option value="">{{ __('Tanpa pemeriksaan') }}</option>
+                            @foreach ($endpointOptions as $endpoint)
+                                <option value="{{ $endpoint['id'] }}">{{ $endpoint['label'] }}</option>
+                            @endforeach
+                        </select>
+                        @if (empty($endpointOptions))
+                            <p class="text-xs text-amber-600 dark:text-amber-400">
+                                {{ __('Belum ada endpoint. Tambahkan di menu Nawasara → Endpoint.') }}
+                            </p>
+                        @endif
+                    </div>
+                @endif
+
                 <div x-show="['string', 'textarea', 'number'].includes(field.type)"
                     class="space-y-2 border-t border-gray-200 pt-3 dark:border-gray-700 sm:col-span-2">
                     <x-core::label :value="__('Validasi jawaban')" />

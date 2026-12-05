@@ -4,8 +4,10 @@ namespace Paparee\Rakaca;
 
 use Bale\Api\Http\Controllers\Api\BaseApiController;
 use Bale\Core\Services\MenuRegistry;
+use Bale\Nawasara\Support\PreflightGuard;
 use Bale\Samvada\Services\ContextRegistry;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Livewire\Component as LivewireComponent;
@@ -19,6 +21,7 @@ use Paparee\Rakaca\Commands\InstallRakacaCommand;
 use Paparee\Rakaca\Commands\NotifySlaCommand;
 use Paparee\Rakaca\Commands\PublishMigrationCommand;
 use Paparee\Rakaca\Commands\VerifyWhatsAppCommand;
+use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Samvada\SubmissionContextProvider;
 use Symfony\Component\Finder\Finder;
 
@@ -67,6 +70,43 @@ class RakacaServiceProvider extends ServiceProvider
     }
 
     /**
+     * Cegah endpoint Nawasara dihapus selama masih dipakai form Rakaca.
+     */
+    protected function registerPreflightGuard(): void
+    {
+        if (! class_exists(PreflightGuard::class)) {
+            return;
+        }
+
+        PreflightGuard::flush();
+        PreflightGuard::register(function (object $endpoint): ?string {
+            try {
+                if (! Schema::hasTable('rakaca_forms')) {
+                    return null;
+                }
+
+                $used = Form::query()
+                    ->get(['id', 'meta'])
+                    ->contains(function ($form) use ($endpoint): bool {
+                        foreach ($form->meta['fields'] ?? [] as $field) {
+                            if ((string) ($field['preflight_endpoint_id'] ?? '') === (string) $endpoint->id) {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    });
+            } catch (\Throwable $e) {
+                return null;
+            }
+
+            return $used
+                ? __('Endpoint masih dipakai oleh form Rakaca dan tidak bisa dihapus.')
+                : null;
+        });
+    }
+
+    /**
      * Daftarkan scope API milik rakaca ke registry bale/api.
      */
     protected function registerApiScopes(): void
@@ -96,6 +136,7 @@ class RakacaServiceProvider extends ServiceProvider
     {
         $this->registerApiScopes();
         $this->registerSamvadaContexts();
+        $this->registerPreflightGuard();
 
         $this->app->booted(function () {
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');

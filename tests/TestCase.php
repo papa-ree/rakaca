@@ -63,6 +63,7 @@ class TestCase extends Orchestra
         $this->createWaraClientsTable();
         $this->createNotificationDestinationTable();
         $this->createRakacaTables();
+        $this->createNawasaraTables();
         $this->createApiTokensTable();
     }
 
@@ -340,6 +341,32 @@ class TestCase extends Orchestra
             $table->timestamps();
             $table->foreign('user_uuid')->references('uuid')->on('users')->cascadeOnDelete();
             $table->foreign('rakaca_service_id')->references('id')->on('rakaca_services')->cascadeOnDelete();
+        });
+    }
+
+    protected function createNawasaraTables(): void
+    {
+        Schema::create('nawasara_connections', function ($table) {
+            $table->uuid('id')->primary();
+            $table->string('name');
+            $table->string('base_url');
+            $table->text('token');
+            $table->timestamps();
+        });
+
+        Schema::create('nawasara_endpoints', function ($table) {
+            $table->uuid('id')->primary();
+            $table->uuid('nawasara_connection_id');
+            $table->string('name');
+            $table->string('path');
+            $table->string('method', 10)->default('GET');
+            $table->json('payload')->nullable();
+            $table->string('available_path')->default('data.available');
+            $table->string('reason_path')->nullable();
+            $table->boolean('invert')->default(false);
+            $table->unsignedTinyInteger('timeout')->default(5);
+            $table->timestamps();
+            $table->foreign('nawasara_connection_id')->references('id')->on('nawasara_connections')->cascadeOnDelete();
         });
     }
 

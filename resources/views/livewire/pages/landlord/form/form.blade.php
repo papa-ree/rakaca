@@ -171,6 +171,7 @@
                                     'addOptionMethod' => 'addOption',
                                     'removeOptionMethod' => 'removeOption',
                                     'allowFile' => true,
+                                    'allowPreflight' => true,
                                 ])
                             </template>
                         </div>
@@ -204,6 +205,7 @@
                                     'addOptionMethod' => 'addResponseOption',
                                     'removeOptionMethod' => 'removeResponseOption',
                                     'allowFile' => false,
+                                    'allowPreflight' => false,
                                 ])
                             </template>
                         </div>

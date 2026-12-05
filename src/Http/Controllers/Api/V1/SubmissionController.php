@@ -52,7 +52,7 @@ class SubmissionController extends BaseApiController
             ],
         ]);
 
-        app(SubmissionNotifier::class)->notify($submission, includeOfficers: true);
+        app(SubmissionNotifier::class)->notify($submission, includeOfficers: true, confirmApplicant: true);
 
         return $this->jsonResponse($submission->load('form:id,name,slug'), 201);
     }

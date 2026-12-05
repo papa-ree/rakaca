@@ -75,6 +75,8 @@ class Create extends GuestCreate
     {
         return view('rakaca::livewire.pages.landlord.submission.create', [
             'pickerItems' => $this->pickerItems(),
+            'preflightFields' => $this->preflightFields(),
+            'preflightPassed' => $this->preflightPassed(),
             ...$this->selectionData(),
             'userOptions' => $this->users
                 ->map(fn (User $user): array => [

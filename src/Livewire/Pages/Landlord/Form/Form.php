@@ -3,6 +3,8 @@
 namespace Paparee\Rakaca\Livewire\Pages\Landlord\Form;
 
 use Bale\Core\Support\Sanitize;
+use Bale\Nawasara\Models\NawasaraEndpoint;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -128,6 +130,7 @@ class Form extends Component
             'options' => [],
             'max_length' => null,
             'validation' => FieldValidation::blank(),
+            'preflight_endpoint_id' => '',
             'order' => count($this->fields) + 1,
         ];
     }
@@ -285,6 +288,7 @@ class Form extends Component
             'fields.*.options' => ['nullable', 'array', $this->choiceOptionsRule('fields')],
             'fields.*.options.*' => 'nullable|string|max:255',
             'fields.*.max_length' => 'nullable|integer|min:1|max:10000',
+            'fields.*.preflight_endpoint_id' => $this->preflightEndpointRule(),
             ...$this->validationRules('fields'),
             'fields.*.order' => 'required|integer',
             'response_fields' => 'nullable|array',
@@ -298,6 +302,15 @@ class Form extends Component
             'response_fields.*.max_length' => 'nullable|integer|min:1|max:10000',
             ...$this->validationRules('response_fields'),
         ];
+    }
+
+    private function preflightEndpointRule(): string
+    {
+        if (! class_exists(NawasaraEndpoint::class) || ! Schema::hasTable('nawasara_endpoints')) {
+            return 'nullable|string|max:36';
+        }
+
+        return 'nullable|uuid|exists:nawasara_endpoints,id';
     }
 
     private function validationRules(string $property): array
@@ -444,6 +457,17 @@ class Form extends Component
         $field['validation'] = FieldValidation::normalize($field);
         $field['max_length'] = FieldValidation::maxLength($field);
 
+        // Preflight hanya berlaku untuk input teks; tipe lain menyimpan tanpa kunci ini.
+        if (array_key_exists('preflight_endpoint_id', $field)) {
+            $endpointId = trim((string) ($field['preflight_endpoint_id'] ?? ''));
+
+            if ($endpointId === '' || ! in_array((string) ($field['type'] ?? ''), ['string', 'email'], true)) {
+                unset($field['preflight_endpoint_id']);
+            } else {
+                $field['preflight_endpoint_id'] = $endpointId;
+            }
+        }
+
         $field['options'] = isset($field['options']) && is_array($field['options'])
             ? array_values(array_filter(array_map(fn ($o) => Sanitize::text((string) $o), $field['options']), fn ($o) => $o !== ''))
             : [];
@@ -502,6 +526,23 @@ class Form extends Component
         return view('rakaca::livewire.pages.landlord.form.form', [
             'services' => $services,
             'serviceOptions' => $serviceOptions,
+            'preflightEndpoints' => $this->preflightEndpointOptions(),
         ]);
+    }
+
+    /** @return array<int, array{id: string, label: string}> */
+    private function preflightEndpointOptions(): array
+    {
+        $model = NawasaraEndpoint::class;
+
+        if (! class_exists($model) || ! Schema::hasTable('nawasara_endpoints')) {
+            return [];
+        }
+
+        return $model::query()->with('connection')->orderBy('name')->get()
+            ->map(fn ($endpoint) => [
+                'id' => $endpoint->id,
+                'label' => $endpoint->name.($endpoint->connection ? ' — '.$endpoint->connection->name : ''),
+            ])->values()->all();
     }
 }

@@ -17,6 +17,7 @@ class SubmissionStatusChanged extends Notification implements ShouldQueue
     public function __construct(
         public RakacaSubmission $submission,
         public bool $slaReminder = false,
+        public bool $confirmApplicant = false,
     ) {}
 
     public function via(object $notifiable): array
@@ -82,6 +83,10 @@ class SubmissionStatusChanged extends Notification implements ShouldQueue
             if ($hasFile) {
                 $lines[] = 'Berkas hasil dapat diunduh di Rakaca.';
             }
+        }
+
+        if ($this->confirmApplicant) {
+            $lines[] = 'Apakah Anda yang mengajukan layanan ini? Jika bukan, silakan abaikan pesan ini. Jika benar, cukup balas "ya".';
         }
 
         return implode("\n", $lines);
