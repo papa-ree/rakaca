@@ -23,8 +23,12 @@
             <span aria-hidden="true" class="absolute bottom-6 left-[30px] top-6 w-px bg-gray-100 dark:bg-gray-700"></span>
 
             @foreach ($recentActivity as $event)
+                @php
+                    $tag = $event['url'] ? 'a' : 'div';
+                @endphp
+
                 <li class="relative">
-                    <a href="{{ $event['url'] }}" wire:navigate
+                    <{{ $tag }} @if ($event['url']) href="{{ $event['url'] }}" wire:navigate @endif
                         class="flex items-start gap-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
                         <span class="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-white {{ $edge[$event['tone']] ?? $edge['sky'] }} dark:bg-gray-800">
                             <x-dynamic-component :component="'lucide-'.$event['icon']" class="size-3.5" />
@@ -32,10 +36,10 @@
                         <span class="min-w-0 flex-1 pt-0.5">
                             <span class="block text-xs text-gray-700 dark:text-gray-200">{{ $event['title'] }}</span>
                             <span class="mt-0.5 block text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
-                                {{ $event['at']->diffForHumans() }}
+                                {{ $event['actor'] }} · {{ $event['at']->diffForHumans() }}
                             </span>
                         </span>
-                    </a>
+                    </{{ $tag }}>
                 </li>
             @endforeach
         </ol>

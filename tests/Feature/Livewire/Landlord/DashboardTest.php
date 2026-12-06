@@ -4,9 +4,11 @@ namespace Paparee\Rakaca\Tests\Feature\Livewire\Landlord;
 
 use App\Models\User;
 use Bale\Niran\Models\NiranMonitor;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Dashboard\Index as DashboardIndex;
@@ -99,8 +101,7 @@ it('menggambar strip uptime 24 jam untuk tenant yang dipetakan', function () {
         ->assertSee('Bale Satu')
         ->assertSee('99.98%')
         ->assertSee('99.17%')
-        ->assertSee(__('Insiden 7 hari'))
-        ->assertSee('12m');
+        ->assertSee(__('Gupa Panel 7 hari'));
 });
 
 it('merangkum layanan yang perlu perhatian di kalimat pembuka', function () {
@@ -168,4 +169,95 @@ it('menautkan sel inbox saat user berpermission samvada', function () {
         ->test(DashboardIndex::class)
         ->assertOk()
         ->assertSee('href="'.route('samvada.inbox').'"', false);
+});
+
+it('menghitung agregat Gupa dua seri per hari dan mengisi hari kosong', function () {
+    config()->set('niran.api_key', null);
+    Cache::flush();
+
+    $today = now()->startOfDay();
+    $twoDaysAgo = now()->startOfDay()->subDays(2);
+
+    foreach ([$today, $today, $twoDaysAgo] as $at) {
+        DB::table('gupa_panel_request_logs')->insert([
+            'id' => (string) Str::uuid(),
+            'tenant_id' => (string) Str::uuid(),
+            'tenant_log_id' => (string) Str::uuid(),
+            'ip' => '10.0.0.1',
+            'created_at' => $at->copy()->addHour(),
+            'updated_at' => $at->copy()->addHour(),
+        ]);
+    }
+
+    DB::table('gupa_panel_blocked_ips')->insert([
+        'id' => (string) Str::uuid(),
+        'ip' => '10.0.0.2',
+        'created_at' => $today->copy()->addHour(),
+        'updated_at' => $today->copy()->addHour(),
+    ]);
+
+    $gupa = Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->instance()
+        ->gupaDaily();
+
+    $byDate = collect($gupa['days'])->keyBy(fn (array $day): string => $day['at']->toDateString());
+
+    expect($gupa['available'])->toBeTrue()
+        ->and($gupa['days'])->toHaveCount(7)
+        ->and($byDate[$today->toDateString()]['requests'])->toBe(2)
+        ->and($byDate[$today->toDateString()]['blocked'])->toBe(1)
+        ->and($byDate[$twoDaysAgo->toDateString()]['requests'])->toBe(1)
+        ->and($byDate[$twoDaysAgo->toDateString()]['blocked'])->toBe(0);
+});
+
+it('mengambil aktivitas terbaru hanya dari paket layanan', function () {
+    config()->set('niran.api_key', null);
+
+    DB::table('activity_log')->insert([
+        [
+            'log_name' => 'default',
+            'description' => 'created',
+            'subject_type' => 'Bale\\Rakaca\\Models\\RakacaSubmission',
+            'subject_id' => null,
+            'event' => 'created',
+            'created_at' => now()->subMinutes(5),
+            'updated_at' => now()->subMinutes(5),
+        ],
+        [
+            'log_name' => 'default',
+            'description' => 'created',
+            'subject_type' => 'Bale\\Cms\\Models\\Post',
+            'subject_id' => null,
+            'event' => 'created',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+    ]);
+
+    $activity = Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->instance()
+        ->recentActivity();
+
+    expect($activity)->toHaveCount(1)
+        ->and($activity[0]['title'])->toContain('RakacaSubmission');
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertSee('RakacaSubmission dibuat')
+        ->assertDontSee('Post dibuat');
+});
+
+it('menampilkan empty state Gupa saat tabel tidak tersedia', function () {
+    config()->set('niran.api_key', null);
+
+    Schema::dropIfExists('gupa_panel_request_logs');
+    Schema::dropIfExists('gupa_panel_blocked_ips');
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertSee(__('Data Gupa tidak tersedia.'));
 });

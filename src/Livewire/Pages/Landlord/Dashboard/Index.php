@@ -2,11 +2,13 @@
 
 namespace Paparee\Rakaca\Livewire\Pages\Landlord\Dashboard;
 
+use Bale\Core\Models\ActivityLog;
 use Bale\Niran\Facades\Niran;
 use Bale\Niran\Models\NiranMonitor;
 use Bale\Niran\Support\UptimeTimeline;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -248,18 +250,48 @@ class Index extends Component
     }
 
     /**
-     * Total detik mati per hari selama 7 hari terakhir. Kosong berarti cache insiden gagal diambil.
+     * Request log dan IP diblokir per hari selama 7 hari terakhir.
      *
-     * @return array<int, array{at: Carbon, down: int}>
+     * @return array{available: bool, days: array<int, array{at: Carbon, requests: int, blocked: int}>}
      */
     #[Computed]
-    public function incidentDays(): array
+    public function gupaDaily(): array
     {
-        if (! $this->uptime['configured'] || $this->uptime['stats'] === []) {
-            return [];
+        if (! $this->has('gupa_panel_request_logs') || ! $this->has('gupa_panel_blocked_ips')) {
+            return ['available' => false, 'days' => []];
         }
 
-        return UptimeTimeline::days(Niran::incidents());
+        // shortcut: agregat cache 5 menit, tidak di-invalidate saat IP diblokir; upgrade kalau butuh realtime.
+        return Cache::remember('rakaca:overview:gupa-daily', now()->addMinutes(5), function (): array {
+            $start = now()->startOfDay()->subDays(6);
+
+            $counts = function (string $table) use ($start): array {
+                return DB::table($table)
+                    ->where('created_at', '>=', $start)
+                    ->selectRaw('DATE(created_at) as day, COUNT(*) as total')
+                    ->groupBy('day')
+                    ->pluck('total', 'day')
+                    ->all();
+            };
+
+            $requests = $counts('gupa_panel_request_logs');
+            $blocked = $counts('gupa_panel_blocked_ips');
+
+            $days = [];
+
+            for ($i = 0; $i < 7; $i++) {
+                $at = $start->copy()->addDays($i);
+                $key = $at->toDateString();
+
+                $days[] = [
+                    'at' => $at,
+                    'requests' => (int) ($requests[$key] ?? 0),
+                    'blocked' => (int) ($blocked[$key] ?? 0),
+                ];
+            }
+
+            return ['available' => true, 'days' => $days];
+        });
     }
 
     #[Computed]
@@ -304,74 +336,66 @@ class Index extends Component
     }
 
     /**
-     * Aktivitas terbaru dari beberapa layanan, digabung jadi satu garis waktu.
+     * Aktivitas terbaru dari activity_log, hanya subject paket layanan.
      *
      * @return array<int, array<string, mixed>>
      */
     #[Computed]
     public function recentActivity(): array
     {
-        $events = collect();
-
-        if ($this->has('rakaca_submissions')) {
-            $row = DB::table('rakaca_submissions')->whereNull('deleted_at')->latest('created_at')->first();
-
-            if ($row !== null) {
-                $events->push([
-                    'icon' => 'inbox',
-                    'tone' => 'sky',
-                    'title' => __('Pengajuan :code masuk', ['code' => $row->code]),
-                    'at' => Carbon::parse($row->created_at),
-                    'url' => $this->url('rakaca.landlord.submission.detail', ['submission' => $row->id]),
-                ]);
-            }
+        if (! $this->has('activity_log')) {
+            return [];
         }
 
-        if ($this->has('frasasti_aduans')) {
-            $row = DB::table('frasasti_aduans')->latest('created_at')->first();
+        $prefixes = [
+            'Bale\\Rakaca\\Models\\',
+            'Bale\\Frasasti\\Models\\',
+            'Bale\\Wara\\Models\\',
+            'Bale\\Srikandi\\Models\\',
+            'Bale\\Ikm\\Models\\',
+            'Bale\\Loker\\Models\\',
+        ];
 
-            if ($row !== null) {
-                $events->push([
-                    'icon' => 'message-square-warning',
-                    'tone' => 'amber',
-                    'title' => __('Aduan :ref diterima', ['ref' => $row->ref_code]),
-                    'at' => Carbon::parse($row->created_at),
-                    'url' => $this->url('frasasti.aduan-masuk.index'),
-                ]);
-            }
-        }
+        $url = Route::has('activity-log') && auth()->user()?->can('activity-log.read')
+            ? route('activity-log')
+            : null;
 
-        if ($this->has('gupa_panel_blocked_ips')) {
-            $row = DB::table('gupa_panel_blocked_ips')->latest('created_at')->first();
+        $labels = [
+            'created' => __('dibuat'),
+            'updated' => __('diperbarui'),
+            'deleted' => __('dihapus'),
+        ];
 
-            if ($row !== null) {
-                $events->push([
-                    'icon' => 'shield-alert',
-                    'tone' => 'rose',
-                    'title' => __('IP :ip diblokir', ['ip' => $row->ip]),
-                    'at' => Carbon::parse($row->created_at),
-                    'url' => $this->url('gupa-panel.blocked-ips'),
-                ]);
-            }
-        }
-
-        if ($this->has('srikandi_session_snapshots')) {
-            $row = DB::table('srikandi_session_snapshots')->latest('started_at')->first();
-
-            if ($row !== null) {
-                $events->push([
-                    'icon' => 'file-text',
-                    'tone' => $row->status === 'failed' ? 'rose' : 'teal',
-                    'title' => $row->status === 'failed'
-                        ? __('Sesi Srikandi gagal')
-                        : __('Sesi Srikandi selesai'),
-                    'at' => Carbon::parse($row->started_at),
-                    'url' => $this->url('srikandi.overview'),
-                ]);
-            }
-        }
-
-        return $events->sortByDesc('at')->take(5)->values()->all();
+        return ActivityLog::query()
+            ->with('causer')
+            ->where(function ($query) use ($prefixes) {
+                foreach ($prefixes as $prefix) {
+                    // ESCAPE '!' agar backslash namespace tetap literal (MySQL default-nya escape LIKE).
+                    $query->orWhereRaw("subject_type LIKE ? ESCAPE '!'", [$prefix.'%']);
+                }
+            })
+            ->latest('created_at')
+            ->limit(5)
+            ->get()
+            ->map(fn (ActivityLog $row): array => [
+                'icon' => match ($row->event) {
+                    'created' => 'plus',
+                    'updated' => 'pencil',
+                    'deleted' => 'trash-2',
+                    default => 'history',
+                },
+                'tone' => match ($row->event) {
+                    'created' => 'teal',
+                    'updated' => 'sky',
+                    'deleted' => 'rose',
+                    default => 'amber',
+                },
+                'title' => class_basename((string) $row->subject_type).' '.($labels[$row->event] ?? $row->event ?? __('aktivitas')),
+                'actor' => $row->causer?->name ?? __('sistem'),
+                'at' => $row->created_at,
+                'url' => $url,
+            ])
+            ->all();
     }
 
     public function render()

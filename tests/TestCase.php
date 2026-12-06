@@ -68,6 +68,7 @@ class TestCase extends Orchestra
         $this->createNawasaraTables();
         $this->createApiTokensTable();
         $this->createNiranTables();
+        $this->createGupaTables();
     }
 
     protected function createUsersTable(): void
@@ -379,6 +380,27 @@ class TestCase extends Orchestra
             $table->uuid('id')->primary();
             $table->uuid('bale_id')->unique();
             $table->string('monitor_id');
+            $table->timestamps();
+        });
+    }
+
+    protected function createGupaTables(): void
+    {
+        Schema::create('gupa_panel_request_logs', function ($table) {
+            $table->uuid('id')->primary();
+            $table->uuid('tenant_id');
+            $table->uuid('tenant_log_id');
+            $table->string('ip', 45);
+            $table->json('metadata')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('gupa_panel_blocked_ips', function ($table) {
+            $table->uuid('id')->primary();
+            $table->string('ip', 45);
+            $table->string('reason')->default('manual block');
+            $table->boolean('is_permanent')->default(false);
+            $table->timestamp('expires_at')->nullable();
             $table->timestamps();
         });
     }
