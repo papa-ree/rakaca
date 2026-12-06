@@ -1,0 +1,171 @@
+<?php
+
+namespace Paparee\Rakaca\Tests\Feature\Livewire\Landlord;
+
+use App\Models\User;
+use Bale\Niran\Models\NiranMonitor;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Paparee\Rakaca\Livewire\Pages\Landlord\Dashboard\Index as DashboardIndex;
+use Spatie\Permission\Models\Permission;
+
+function dashboardAdmin(): User
+{
+    Permission::firstOrCreate(['name' => 'dashboard', 'guard_name' => 'web']);
+
+    $user = User::factory()->create();
+    $user->givePermissionTo('dashboard');
+
+    return $user;
+}
+
+it('menampilkan command center untuk pemegang permission dashboard', function () {
+    config()->set('niran.api_key', null);
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertSee(__('Kesehatan layanan'))
+        ->assertSee(__('Uptime tenant'));
+});
+
+it('menolak komponen dashboard tanpa permission dashboard', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(DashboardIndex::class)
+        ->assertForbidden();
+});
+
+it('menggambar strip uptime 24 jam untuk tenant yang dipetakan', function () {
+    config()->set('niran.api_key', 'kunci-uji');
+    config()->set('niran.api_url', 'https://api.test/v3');
+
+    $organization = (string) Str::uuid();
+    $tenant = (string) Str::uuid();
+
+    DB::table('bale_organizations')->insert([
+        'id' => $organization,
+        'name' => 'Pemprov',
+        'slug' => 'pemprov',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    DB::table('bale_lists')->insert([
+        'id' => $tenant,
+        'organization_id' => $organization,
+        'name' => 'Bale Satu',
+        'slug' => 'bale-satu',
+        'database_host' => '127.0.0.1',
+        'database_name' => 'bale_satu',
+        'database_username' => 'root',
+        'database_password' => 'secret',
+        'is_active' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    NiranMonitor::create(['bale_id' => $tenant, 'monitor_id' => '7']);
+
+    Http::fake([
+        'api.test/v3/monitors/uptime-stats*' => Http::response([
+            'overallUptime' => 0.9998,
+            'totalIncidents' => 1,
+            'totalTimeWithoutIncidents' => 86328,
+            'affectedMonitors' => 1,
+            'mtbf' => 86400,
+        ]),
+        'api.test/v3/monitors*' => Http::response([
+            'data' => [['id' => 7, 'friendlyName' => 'Monitor Satu', 'status' => 'UP', 'url' => 'https://satu.test']],
+            'nextLink' => null,
+        ]),
+        'api.test/v3/incidents*' => Http::response([
+            'data' => [[
+                'id' => 'ins-1',
+                'monitor' => ['id' => 7, 'friendlyName' => 'Monitor Satu'],
+                'startedAt' => now()->subHour()->toIso8601String(),
+                'resolvedAt' => now()->subHour()->addMinutes(12)->toIso8601String(),
+                'reason' => 'Timeout',
+            ]],
+            'nextLink' => null,
+        ]),
+    ]);
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertSee('Bale Satu')
+        ->assertSee('99.98%')
+        ->assertSee('99.17%')
+        ->assertSee(__('Insiden 7 hari'))
+        ->assertSee('12m');
+});
+
+it('merangkum layanan yang perlu perhatian di kalimat pembuka', function () {
+    config()->set('niran.api_key', null);
+
+    $category = (string) Str::uuid();
+
+    DB::table('frasasti_aduan_categories')->insert([
+        'id' => $category,
+        'name' => 'Infrastruktur',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    DB::table('frasasti_aduans')->insert([
+        'id' => (string) Str::uuid(),
+        'ref_code' => 'AD-1',
+        'nama_lengkap' => 'Warga',
+        'nip' => '123',
+        'wa_number' => '0812',
+        'aduan_category_id' => $category,
+        'deskripsi' => 'Lampu mati',
+        'status' => 'pending',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertSee('Aduan Warga — 1 menunggu');
+});
+
+it('menampilkan empty state saat data lintas paket belum tersedia', function () {
+    config()->set('niran.api_key', null);
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertSee(__('UptimeRobot belum dikonfigurasi'))
+        ->assertSee(__('Belum ada pengajuan. Pengajuan dari instansi akan muncul di sini setelah dikirim.'))
+        ->assertSee(__('Belum ada aktivitas dari layanan mana pun.'));
+});
+
+it('tidak merender aksi inbox saat user tidak berpermission samvada', function () {
+    config()->set('niran.api_key', null);
+    Route::get('/samvada/inbox', fn () => '')->name('samvada.inbox');
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertDontSee(__('Inbox chat'))
+        ->assertDontSee('href="'.route('samvada.inbox').'"', false);
+});
+
+it('menautkan sel inbox saat user berpermission samvada', function () {
+    config()->set('niran.api_key', null);
+    Route::get('/samvada/inbox', fn () => '')->name('samvada.inbox');
+
+    $user = dashboardAdmin();
+    Permission::firstOrCreate(['name' => 'samvada.read', 'guard_name' => 'web']);
+    $user->givePermissionTo('samvada.read');
+
+    Livewire::actingAs($user)
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertSee('href="'.route('samvada.inbox').'"', false);
+});

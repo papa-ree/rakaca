@@ -2,6 +2,8 @@
 
 namespace Paparee\Rakaca\Livewire\Pages\Landlord\BaleList;
 
+use Bale\Niran\Facades\Niran;
+use Bale\Niran\Models\NiranMonitor;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -34,6 +36,8 @@ class Edit extends Component
 
     public $is_active;
 
+    public $monitor_id;
+
     protected function rules()
     {
         return [
@@ -45,6 +49,7 @@ class Edit extends Component
             'database_username' => 'required',
             // 'database_password' => 'nullable',
             'is_active' => 'boolean',
+            'monitor_id' => 'nullable|string|max:64',
         ];
     }
 
@@ -63,6 +68,7 @@ class Edit extends Component
         $this->database_name = $item->database_name;
         $this->storage_prefix = $item->storage_prefix;
         $this->is_active = $item->is_active;
+        $this->monitor_id = NiranMonitor::monitorIdFor($item->id);
 
         try {
             $this->database_username = $item->database_username;
@@ -84,6 +90,12 @@ class Edit extends Component
         return Organization::orderBy('name')->get();
     }
 
+    #[Computed]
+    public function monitors(): array
+    {
+        return Niran::monitors();
+    }
+
     public function save()
     {
         $this->validate();
@@ -101,9 +113,15 @@ class Edit extends Component
             'is_active' => $this->is_active,
         ]);
 
+        $this->syncMonitor($item);
         $this->dispatch('toast', message: __('Bale List updated successfully.'), type: 'success');
 
         return redirect()->route('rakaca.landlord.bale-list.index');
+    }
+
+    protected function syncMonitor(BaleList $item): void
+    {
+        NiranMonitor::assign($item->id, $this->monitor_id);
     }
 
     public function render()

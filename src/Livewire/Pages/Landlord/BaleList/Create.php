@@ -2,6 +2,8 @@
 
 namespace Paparee\Rakaca\Livewire\Pages\Landlord\BaleList;
 
+use Bale\Niran\Facades\Niran;
+use Bale\Niran\Models\NiranMonitor;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -32,6 +34,8 @@ class Create extends Component
 
     public $is_active = true;
 
+    public $monitor_id;
+
     protected $rules = [
         'organization_id' => 'required|exists:bale_organizations,id',
         'name' => 'required|min:3|max:255',
@@ -41,6 +45,7 @@ class Create extends Component
         'database_username' => 'required',
         'database_password' => 'nullable',
         'is_active' => 'boolean',
+        'monitor_id' => 'nullable|string|max:64',
     ];
 
     public function updatedName($value)
@@ -64,11 +69,17 @@ class Create extends Component
         return Organization::orderBy('name')->get();
     }
 
+    #[Computed]
+    public function monitors(): array
+    {
+        return Niran::monitors();
+    }
+
     public function save()
     {
         $this->validate();
 
-        BaleList::create([
+        $item = BaleList::create([
             'organization_id' => $this->organization_id,
             'name' => $this->name,
             'slug' => $this->slug,
@@ -79,6 +90,8 @@ class Create extends Component
             'storage_prefix' => $this->storage_prefix,
             'is_active' => $this->is_active,
         ]);
+
+        NiranMonitor::assign($item->id, $this->monitor_id);
 
         $this->dispatch('toast', message: __('Bale List created successfully.'), type: 'success');
 

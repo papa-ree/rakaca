@@ -6,6 +6,7 @@ use Bale\Api\ApiServiceProvider;
 use Bale\Cms\CmsServiceProvider;
 use Bale\Cms\Services\TenantManager;
 use Bale\Core\CoreServiceProvider;
+use Bale\Niran\NiranServiceProvider;
 use Illuminate\Support\Facades\Schema;
 use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -23,6 +24,7 @@ class TestCase extends Orchestra
             CmsServiceProvider::class,
             RakacaServiceProvider::class,
             ApiServiceProvider::class,
+            NiranServiceProvider::class,
         ];
     }
 
@@ -65,6 +67,7 @@ class TestCase extends Orchestra
         $this->createRakacaTables();
         $this->createNawasaraTables();
         $this->createApiTokensTable();
+        $this->createNiranTables();
     }
 
     protected function createUsersTable(): void
@@ -367,6 +370,16 @@ class TestCase extends Orchestra
             $table->unsignedTinyInteger('timeout')->default(5);
             $table->timestamps();
             $table->foreign('nawasara_connection_id')->references('id')->on('nawasara_connections')->cascadeOnDelete();
+        });
+    }
+
+    protected function createNiranTables(): void
+    {
+        Schema::create('niran_monitors', function ($table) {
+            $table->uuid('id')->primary();
+            $table->uuid('bale_id')->unique();
+            $table->string('monitor_id');
+            $table->timestamps();
         });
     }
 

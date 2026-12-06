@@ -99,6 +99,22 @@
                         <x-core::input-error for="storage_prefix" />
                     </div>
 
+                    {{-- Monitor Uptime --}}
+                    <div>
+                        <x-core::label for="monitor_id" :value="__('Monitor Uptime')" />
+                        <select id="monitor_id" wire:model="monitor_id"
+                            class="block w-full px-4 py-2 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-300">
+                            <option value="">{{ __('Tidak dipantau') }}</option>
+                            @foreach ($this->monitors as $monitor)
+                                <option value="{{ $monitor['id'] }}">{{ $monitor['name'] }}</option>
+                            @endforeach
+                        </select>
+                        <x-core::input-error for="monitor_id" />
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            {{ __('Daftar monitor diambil dari UptimeRobot.') }}
+                        </p>
+                    </div>
+
                     {{-- Is Active --}}
                     <div class="flex items-center">
                         <div class="flex items-center h-5">
