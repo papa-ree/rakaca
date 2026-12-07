@@ -24,6 +24,7 @@ use Paparee\Rakaca\Livewire\Pages\Landlord\Service\Index as RakacaServiceIndex;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Submission\Create as SubmissionCreate;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Submission\Detail as SubmissionDetail;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Submission\Index;
+use Paparee\Rakaca\Livewire\Pages\Profile\Index as ProfileIndex;
 
 Route::middleware(['web'])->group(function () {
 
@@ -31,6 +32,9 @@ Route::middleware(['web'])->group(function () {
     // sebagai route bernama `frasasti.aduan.index`.
 
     Route::middleware(['auth'])->as('rakaca.')->group(function () {
+
+        // Profil sendiri: tidak butuh permission, selalu memakai user yang login.
+        Route::get('rakaca/profile', ProfileIndex::class)->name('profile.index');
 
         Route::group(['middleware' => ['permission:dashboard']], function () {
             Route::get('landlord-dashboard', LandlordDashboardIndex::class)->name('landlord-dashboard.index');

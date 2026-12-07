@@ -60,19 +60,20 @@
                                 $peak = $maxima[$item['key']];
                                 $height = $peak > 0 ? round($value / $peak * 48, 1) : 0;
                                 $x = 8 + ($index * 38);
+                                $date = \Illuminate\Support\Carbon::parse($day['at']);
                             @endphp
 
                             @if ($value > 0)
                                 <rect x="{{ $x }}" y="{{ 60 - $height }}" width="26" height="{{ $height }}"
                                     rx="3" class="{{ $item['bar'] }}">
-                                    <title>{{ $day['at']->translatedFormat('d M') }}: {{ $value }}</title>
+                                    <title>{{ $date->translatedFormat('d M') }}: {{ $value }}</title>
                                 </rect>
                                 <text x="{{ $x + 13 }}" y="{{ 56 - $height }}" text-anchor="middle"
                                     class="fill-gray-500 text-[9px] tabular-nums dark:fill-gray-400">{{ $value }}</text>
                             @endif
 
                             <text x="{{ $x + 13 }}" y="78" text-anchor="middle"
-                                class="fill-gray-500 text-[9px] dark:fill-gray-400">{{ $day['at']->translatedFormat('D') }}</text>
+                                class="fill-gray-500 text-[9px] dark:fill-gray-400">{{ $date->translatedFormat('D') }}</text>
                         @endforeach
                     </svg>
                 </div>

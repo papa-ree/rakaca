@@ -1,0 +1,34 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Penyimpanan pengaturan Rakaca (key-value) yang diatur operator dari panel,
+ * bukan dari .env.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        // Bentuk lama (satu kolom boolean) belum pernah dirilis; ganti tanpa migrasi data.
+        if (Schema::hasTable('rakaca_settings') && ! Schema::hasColumn('rakaca_settings', 'key')) {
+            Schema::drop('rakaca_settings');
+        }
+
+        if (! Schema::hasTable('rakaca_settings')) {
+            Schema::create('rakaca_settings', function (Blueprint $table) {
+                $table->uuid('id')->primary();
+                $table->string('key')->unique();
+                $table->text('value')->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('rakaca_settings');
+    }
+};

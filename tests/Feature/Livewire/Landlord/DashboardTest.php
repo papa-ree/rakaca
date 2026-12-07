@@ -201,7 +201,7 @@ it('menghitung agregat Gupa dua seri per hari dan mengisi hari kosong', function
         ->instance()
         ->gupaDaily();
 
-    $byDate = collect($gupa['days'])->keyBy(fn (array $day): string => $day['at']->toDateString());
+    $byDate = collect($gupa['days'])->keyBy(fn (array $day): string => $day['at']);
 
     expect($gupa['available'])->toBeTrue()
         ->and($gupa['days'])->toHaveCount(7)
@@ -209,6 +209,30 @@ it('menghitung agregat Gupa dua seri per hari dan mengisi hari kosong', function
         ->and($byDate[$today->toDateString()]['blocked'])->toBe(1)
         ->and($byDate[$twoDaysAgo->toDateString()]['requests'])->toBe(1)
         ->and($byDate[$twoDaysAgo->toDateString()]['blocked'])->toBe(0);
+});
+
+it('membaca ulang agregat Gupa dari cache tanpa objek', function () {
+    config()->set('niran.api_key', null);
+    // Store ini menserialisasi nilai dan memakai `cache.serializable_classes`
+    // (false), sama seperti store database di produksi.
+    config()->set('cache.stores.serialized', ['driver' => 'array', 'serialize' => true]);
+    config()->set('cache.default', 'serialized');
+    Cache::flush();
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk();
+
+    // Render kedua membaca hasil dari cache; objek Carbon akan jadi
+    // __PHP_Incomplete_Class dan halaman gagal.
+    $gupa = Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->instance()
+        ->gupaDaily();
+
+    expect($gupa['days'])->toHaveCount(7)
+        ->and($gupa['days'][0]['at'])->toBeString();
 });
 
 it('mengambil aktivitas terbaru hanya dari paket layanan', function () {

@@ -3,17 +3,18 @@
 namespace Paparee\Rakaca\Livewire\Pages\Landlord\Notification;
 
 use Bale\Core\Models\UserProfile;
+use Bale\Wara\Models\WaraClient;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
-use Livewire\Attributes\On;
 use Paparee\Rakaca\Models\NotificationDestination;
-use Paparee\Rakaca\Services\SubmissionNotifier;
 use Paparee\Rakaca\Models\RakacaSubmission;
-use Bale\Wara\Models\WaraClient;
-use Illuminate\Support\Facades\Notification;
+use Paparee\Rakaca\Models\Setting;
+use Paparee\Rakaca\Notifications\SubmissionStatusChanged;
 use Throwable;
 
 #[Layout('rakaca::layouts.app')]
@@ -23,6 +24,29 @@ class Index extends Component
     public string $type = NotificationDestination::TYPE_PHONE;
 
     public string $value = '';
+
+    /** Sakelar pengajuan: nomor WhatsApp pemohon wajib terverifikasi. */
+    public bool $requireWhatsappVerification = false;
+
+    public function mount(): void
+    {
+        $this->requireWhatsappVerification = Setting::whatsappVerificationRequired();
+    }
+
+    public function updatedRequireWhatsappVerification(bool $value): void
+    {
+        $this->authorizeUpdate();
+
+        Setting::put('require_whatsapp_verification', $value ? '1' : '0');
+
+        $this->dispatch(
+            'toast',
+            message: $value
+                ? __('Verifikasi WhatsApp diwajibkan untuk pengajuan baru.')
+                : __('Verifikasi WhatsApp tidak lagi diwajibkan.'),
+            type: 'success',
+        );
+    }
 
     #[Computed]
     public function destinations()
@@ -100,8 +124,9 @@ class Index extends Component
 
         $destination = NotificationDestination::query()->find($id);
 
-        if (!$destination) {
+        if (! $destination) {
             session()->flash('error', __('Tujuan tidak ditemukan.'));
+
             return;
         }
 
@@ -110,8 +135,9 @@ class Index extends Component
             ->where('is_active', true)
             ->first();
 
-        if (!$client) {
+        if (! $client) {
             session()->flash('error', __('Klien Wara tidak aktif atau tidak ditemukan.'));
+
             return;
         }
 
@@ -119,20 +145,22 @@ class Index extends Component
             ? trim($destination->value)
             : UserProfile::normalize($destination->value);
 
-        if (!$recipient) {
+        if (! $recipient) {
             session()->flash('error', __('Format nomor tujuan tidak valid.'));
+
             return;
         }
 
         try {
             $submission = RakacaSubmission::query()->latest()->first();
 
-            if (!$submission) {
+            if (! $submission) {
                 session()->flash('error', __('Belum ada data pengajuan untuk uji coba pesan.'));
+
                 return;
             }
 
-            $notification = new \Paparee\Rakaca\Notifications\SubmissionStatusChanged($submission, false);
+            $notification = new SubmissionStatusChanged($submission, false);
             Notification::route('wara', $recipient)->notify($notification);
 
             session()->flash('success', __('Pesan uji coba berhasil dikirim ke :value', ['value' => $recipient]));

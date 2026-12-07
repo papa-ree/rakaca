@@ -252,7 +252,7 @@ class Index extends Component
     /**
      * Request log dan IP diblokir per hari selama 7 hari terakhir.
      *
-     * @return array{available: bool, days: array<int, array{at: Carbon, requests: int, blocked: int}>}
+     * @return array{available: bool, days: array<int, array{at: string, requests: int, blocked: int}>}
      */
     #[Computed]
     public function gupaDaily(): array
@@ -261,8 +261,11 @@ class Index extends Component
             return ['available' => false, 'days' => []];
         }
 
+        // Tanggal disimpan sebagai string: `cache.serializable_classes` menolak
+        // objek, dan Carbon yang terserialisasi kembali sebagai __PHP_Incomplete_Class.
+        // Versi key dinaikkan agar entri lama (berisi Carbon) tidak dibaca.
         // shortcut: agregat cache 5 menit, tidak di-invalidate saat IP diblokir; upgrade kalau butuh realtime.
-        return Cache::remember('rakaca:overview:gupa-daily', now()->addMinutes(5), function (): array {
+        return Cache::remember('rakaca:overview:gupa-daily:v2', now()->addMinutes(5), function (): array {
             $start = now()->startOfDay()->subDays(6);
 
             $counts = function (string $table) use ($start): array {
@@ -284,7 +287,7 @@ class Index extends Component
                 $key = $at->toDateString();
 
                 $days[] = [
-                    'at' => $at,
+                    'at' => $key,
                     'requests' => (int) ($requests[$key] ?? 0),
                     'blocked' => (int) ($blocked[$key] ?? 0),
                 ];

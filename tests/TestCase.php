@@ -64,6 +64,7 @@ class TestCase extends Orchestra
         $this->createUserProfilesTable();
         $this->createWaraClientsTable();
         $this->createNotificationDestinationTable();
+        $this->createRakacaSettingsTable();
         $this->createRakacaTables();
         $this->createNawasaraTables();
         $this->createApiTokensTable();
@@ -234,6 +235,16 @@ class TestCase extends Orchestra
             $table->boolean('is_active')->default(true);
             $table->timestamps();
             $table->unique(['type', 'value']);
+        });
+    }
+
+    protected function createRakacaSettingsTable(): void
+    {
+        Schema::create('rakaca_settings', function ($table) {
+            $table->uuid('id')->primary();
+            $table->string('key')->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
         });
     }
 

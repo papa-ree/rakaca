@@ -327,6 +327,52 @@
                                     <x-core::input-error for="uploads.*" class="mt-1" />
                                 </div>
                             </div>
+
+                        {{-- Verifikasi WhatsApp: hanya muncul bila operator mewajibkannya. --}}
+                        @if ($whatsappRequired && ! $waVerified)
+                            <section aria-labelledby="wa-heading"
+                                class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5 dark:border-amber-800/40 dark:bg-amber-900/10">
+                                <div class="flex items-start gap-3">
+                                    <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                                        <x-lucide-message-square class="size-5" />
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <h3 id="wa-heading" class="text-sm font-semibold text-gray-900 dark:text-white">
+                                            {{ __('Verifikasi Nomor WhatsApp') }}
+                                        </h3>
+                                        <p class="mt-0.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                                            {{ __('Notifikasi status pengajuan dikirim lewat WhatsApp. Pastikan nomor aktif dan bisa menerima pesan.') }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+                                    <div class="min-w-0 flex-1">
+                                        <x-core::label for="wa_phone">{{ __('Nomor WhatsApp') }}</x-core::label>
+                                        <x-core::input id="wa_phone" type="tel" class="block w-full"
+                                            wire:model="wa_phone" wire:keydown.enter.prevent="cekWa"
+                                            x-mask="99999999999999" inputmode="numeric" maxlength="14"
+                                            placeholder="0812xxxxxxxx" autocomplete="tel" />
+                                    </div>
+                                    <x-core::button type="button" wire:click="cekWa" spinner="cekWa"
+                                        label="{{ __('Cek Nomor') }}" class="w-full justify-center sm:w-auto">
+                                        <x-slot name="icon"><x-lucide-shield-check class="w-4 h-4" /></x-slot>
+                                    </x-core::button>
+                                </div>
+
+                                <x-core::input-error for="wa_phone" class="mt-2" />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    {{ __('Nomor Indonesia, contoh 0812xxxxxxxx. Nomor tersimpan di profil dan dipakai untuk semua pengajuan.') }}
+                                </p>
+                            </section>
+                        @elseif ($whatsappRequired)
+                            <div class="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/60 px-4 py-3 dark:border-teal-800/40 dark:bg-teal-900/10" role="status">
+                                <x-lucide-shield-check class="size-4 shrink-0 text-teal-600 dark:text-teal-400" />
+                                <p class="text-xs font-medium text-teal-800 dark:text-teal-200">
+                                    {{ __('Nomor WhatsApp terverifikasi: :phone', ['phone' => $wa_phone]) }}
+                                </p>
+                            </div>
+                        @endif
                     @endif
 
                     {{-- Actions --}}

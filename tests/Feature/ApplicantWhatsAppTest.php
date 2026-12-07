@@ -124,3 +124,70 @@ it('command mengantrekan verifikasi hanya untuk pengajuan non-final', function (
         fn (VerifyApplicantWhatsApp $job) => $job->userUuid === $pending->user_uuid,
     );
 });
+
+it('checkAndStore menyimpan nomor yang terdaftar dan menjadikannya nomor profil', function () {
+    $submission = applicantWhatsAppFixture('081200000000');
+    $user = $submission->user;
+
+    $manager = Mockery::mock(WaraManager::class);
+    $manager->shouldReceive('isOnWhatsApp')
+        ->once()
+        ->with('6281298765432', 'samvada', null, null)
+        ->andReturn(true);
+
+    app()->instance(WaraManager::class, $manager);
+
+    $verified = app(ApplicantWhatsAppService::class)->checkAndStore($user, '0812-9876-5432');
+
+    expect($verified)->toBeTrue()
+        ->and(UserProfile::query()->where('user_uuid', $user->uuid)->value('phone'))->toBe('6281298765432')
+        ->and(ApplicantVerification::query()->where('user_uuid', $user->uuid)->value('is_on_whatsapp'))->toBeTrue();
+});
+
+it('checkAndStore menolak nomor yang tidak terdaftar tanpa mengubah nomor profil', function () {
+    $submission = applicantWhatsAppFixture('081200000000');
+    $user = $submission->user;
+
+    $manager = Mockery::mock(WaraManager::class);
+    $manager->shouldReceive('isOnWhatsApp')->once()->andReturn(false);
+
+    app()->instance(WaraManager::class, $manager);
+
+    $verified = app(ApplicantWhatsAppService::class)->checkAndStore($user, '081298765432');
+
+    expect($verified)->toBeFalse()
+        ->and(UserProfile::query()->where('user_uuid', $user->uuid)->value('phone'))->toBe('6281200000000')
+        ->and(ApplicantVerification::query()->where('user_uuid', $user->uuid)->value('is_on_whatsapp'))->toBeFalse();
+});
+
+it('checkAndStore menolak format non-Indonesia tanpa memanggil gateway', function () {
+    $submission = applicantWhatsAppFixture('081200000000');
+    $user = $submission->user;
+
+    $manager = Mockery::mock(WaraManager::class);
+    $manager->shouldNotReceive('isOnWhatsApp');
+
+    app()->instance(WaraManager::class, $manager);
+
+    $service = app(ApplicantWhatsAppService::class);
+
+    expect($service->checkAndStore($user, '0812'))->toBeFalse()
+        ->and($service->checkAndStore($user, '+14155552671'))->toBeFalse()
+        ->and(ApplicantVerification::query()->count())->toBe(0);
+});
+
+it('checkAndStore membiarkan kegagalan gateway naik tanpa menulis state', function () {
+    $submission = applicantWhatsAppFixture('081200000000');
+
+    $manager = Mockery::mock(WaraManager::class);
+    $manager->shouldReceive('isOnWhatsApp')->andThrow(new \RuntimeException('gateway down'));
+
+    app()->instance(WaraManager::class, $manager);
+
+    expect(fn () => app(ApplicantWhatsAppService::class)
+        ->checkAndStore($submission->user, '081298765432'))
+        ->toThrow(\RuntimeException::class);
+
+    expect(ApplicantVerification::query()->count())->toBe(0)
+        ->and(UserProfile::query()->value('phone'))->toBe('6281200000000');
+});

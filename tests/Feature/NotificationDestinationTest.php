@@ -14,6 +14,7 @@ use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Models\NotificationDestination;
 use Paparee\Rakaca\Models\RakacaService;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Models\Setting;
 use Paparee\Rakaca\Notifications\SubmissionStatusChanged;
 use Paparee\Rakaca\Services\TicketWorkflowService;
 use Spatie\Permission\Models\Permission;
@@ -91,6 +92,47 @@ it('route settings hanya untuk permission notification.read', function () {
         ->get('/rakaca/notifications')
         ->assertOk()
         ->assertSee('Notifikasi WhatsApp');
+});
+
+it('settings menyimpan sakelar syarat verifikasi WhatsApp', function () {
+    Livewire::test(Index::class)
+        ->assertSet('requireWhatsappVerification', false)
+        ->set('requireWhatsappVerification', true);
+
+    expect(Setting::whatsappVerificationRequired())->toBeTrue();
+
+    Livewire::test(Index::class)
+        ->assertSet('requireWhatsappVerification', true)
+        ->set('requireWhatsappVerification', false);
+
+    expect(Setting::whatsappVerificationRequired())->toBeFalse()
+        ->and(Setting::query()->count())->toBe(1);
+});
+
+it('pengaturan umum dibaca dan ditulis sebagai key-value', function () {
+    expect(Setting::get('belum-ada', 'cadangan'))->toBe('cadangan')
+        ->and(Setting::bool('belum-ada'))->toBeFalse()
+        ->and(Setting::bool('belum-ada', true))->toBeTrue();
+
+    Setting::put('contoh', 'awal');
+    Setting::put('contoh', 'baru');
+    Setting::put('saklar', '1');
+
+    expect(Setting::get('contoh'))->toBe('baru')
+        ->and(Setting::bool('saklar'))->toBeTrue()
+        ->and(Setting::query()->count())->toBe(2);
+});
+
+it('menolak perubahan sakelar verifikasi tanpa permission notification.update', function () {
+    try {
+        Livewire::actingAs(User::factory()->create())
+            ->test(Index::class)
+            ->set('requireWhatsappVerification', true);
+    } catch (\Throwable) {
+        // Hook menolak dengan abort(403); yang penting tidak ada yang tersimpan.
+    }
+
+    expect(Setting::whatsappVerificationRequired())->toBeFalse();
 });
 
 it('tujuan grup aktif menerima notifikasi status', function () {

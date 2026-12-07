@@ -44,7 +44,7 @@
         // Layout dipilih dari area route, bukan dari permission saja: user yang
         // punya `dashboard` sekaligus `guest.sidebar` akan melihat dua sidebar
         // bertumpuk kalau keduanya dirender.
-        $isGuestArea = request()->routeIs('rakaca.guest*', 'rakaca.select-bale');
+        $isGuestArea = request()->routeIs('rakaca.guest*', 'rakaca.select-bale', 'rakaca.profile*');
         $layoutUser = auth()->user();
     @endphp
 

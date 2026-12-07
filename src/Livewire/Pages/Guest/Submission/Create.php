@@ -2,6 +2,7 @@
 
 namespace Paparee\Rakaca\Livewire\Pages\Guest\Submission;
 
+use App\Models\User;
 use Bale\Core\Support\Sanitize;
 use Bale\Nawasara\Models\NawasaraEndpoint;
 use Bale\Nawasara\Services\NawasaraClient;
@@ -20,9 +21,12 @@ use Paparee\Rakaca\Models\RakacaService;
 use Paparee\Rakaca\Models\RakacaServiceGroup;
 use Paparee\Rakaca\Models\RakacaSubmission;
 use Paparee\Rakaca\Models\RakacaSubmissionUpload;
+use Paparee\Rakaca\Models\Setting;
+use Paparee\Rakaca\Services\ApplicantWhatsAppService;
 use Paparee\Rakaca\Services\TicketWorkflowService;
 use Paparee\Rakaca\Support\FieldValidation;
 use Paparee\Rakaca\Support\SubmissionStorage;
+use Throwable;
 
 #[Layout('rakaca::layouts.app')]
 #[Title('New Submission')]
@@ -63,6 +67,9 @@ class Create extends Component
 
     public string $nomor_naskah = '';
 
+    /** Nomor WhatsApp pemohon yang sedang dicek (guest: milik sendiri, admin: milik pemohon). */
+    public string $wa_phone = '';
+
     public array $suratResults = [];
 
     public ?array $surat = null;
@@ -86,6 +93,8 @@ class Create extends Component
     public function mount()
     {
         $this->items = [];
+
+        $this->wa_phone = (string) app(ApplicantWhatsAppService::class)->phone(auth()->user());
 
         // Pre-select via ?group_id=, ?service_id= atau ?form_id= dari card di portal.
         $initialGroupId = Sanitize::text((string) request()->query('group_id', ''));
@@ -483,6 +492,13 @@ class Create extends Component
     {
         $this->validate();
 
+        // Gerbang nomor WhatsApp: hanya berlaku saat operator menyalakannya.
+        if (Setting::whatsappVerificationRequired() && ! $this->waVerified()) {
+            $this->addError('wa_phone', __('Nomor WhatsApp pemohon belum terverifikasi.'));
+
+            return;
+        }
+
         // Server-side re-check: nilai bisa berubah setelah pemeriksaan di UI.
         if ($this->preflightFields() !== [] && ! $this->runPreflight()) {
             $this->addError('preflight', __('Isian yang perlu diperiksa belum lolos. Periksa ulang dan coba lagi.'));
@@ -586,6 +602,73 @@ class Create extends Component
         return (string) auth()->user()->uuid;
     }
 
+    /** User yang mengajukan: guest = user login, admin = pemohon yang dipilih. */
+    protected function applicant(): ?User
+    {
+        $uuid = auth()->guest() ? '' : $this->applicantUuid();
+
+        return $uuid === '' ? null : User::query()->where('uuid', $uuid)->first();
+    }
+
+    protected function waVerified(): bool
+    {
+        return app(ApplicantWhatsAppService::class)->isVerified($this->applicant());
+    }
+
+    /** Data untuk kartu verifikasi WhatsApp di form. */
+    protected function whatsappState(): array
+    {
+        $required = Setting::whatsappVerificationRequired();
+
+        return [
+            'whatsappRequired' => $required,
+            'waVerified' => $this->waVerified(),
+        ];
+    }
+
+    /**
+     * Cek nomor yang diisi ke GOWA. Status terverifikasi selalu dibaca ulang
+     * dari database saat render, jadi tidak ada properti yang bisa basi.
+     */
+    public function cekWa(): void
+    {
+        $this->resetErrorBag('wa_phone');
+        $this->wa_phone = Sanitize::phone($this->wa_phone);
+
+        $applicant = $this->applicant();
+
+        if ($applicant === null) {
+            $this->addError('wa_phone', __('Pemohon tidak ditemukan.'));
+
+            return;
+        }
+
+        $service = app(ApplicantWhatsAppService::class);
+
+        if (! $service->waraReady()) {
+            $this->addError('wa_phone', __('Gateway WhatsApp belum siap. Coba lagi nanti.'));
+
+            return;
+        }
+
+        try {
+            $verified = $service->checkAndStore($applicant, $this->wa_phone);
+        } catch (Throwable) {
+            $this->addError('wa_phone', __('Gagal memeriksa nomor WhatsApp. Coba lagi.'));
+
+            return;
+        }
+
+        if (! $verified) {
+            $this->addError('wa_phone', __('Nomor tidak terdaftar di WhatsApp. Gunakan nomor Indonesia aktif, contoh 0812xxxx.'));
+
+            return;
+        }
+
+        $this->wa_phone = (string) $service->phone($applicant->fresh());
+        $this->dispatch('toast', message: __('Nomor WhatsApp terverifikasi.'), type: 'success');
+    }
+
     protected function afterSave(RakacaSubmission $submission): void
     {
         session()->flash('success', 'Pengajuan berhasil dikirim.');
@@ -625,6 +708,7 @@ class Create extends Component
             'pickerItems' => $this->pickerItems(),
             'preflightFields' => $this->preflightFields(),
             'preflightPassed' => $this->preflightPassed(),
+            ...$this->whatsappState(),
             ...$this->selectionData(),
         ]);
     }

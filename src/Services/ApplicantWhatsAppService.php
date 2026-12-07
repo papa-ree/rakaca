@@ -110,6 +110,39 @@ class ApplicantWhatsAppService
     }
 
     /**
+     * Periksa nomor yang baru diisi, simpan hasilnya, lalu jadikan nomor profil
+     * bila terdaftar di WhatsApp.
+     *
+     * Hanya format Indonesia yang diterima: `0812…` dinormalisasi dulu menjadi
+     * `62812…`, lalu wajib cocok `^628\d{7,12}$`. Nomor yang tidak terdaftar
+     * tetap ditulis sebagai `false` supaya tidak diulang terus-menerus; nomor
+     * yang formatnya salah tidak menyentuh database sama sekali.
+     */
+    public function checkAndStore(User $user, string $phone): bool
+    {
+        $normalized = UserProfile::normalize($phone);
+
+        if ($normalized === null || preg_match('/^628\d{7,12}$/', $normalized) !== 1) {
+            return false;
+        }
+
+        $client = $this->samvadaClient();
+        $isOnWhatsApp = $this->wara->isOnWhatsApp($normalized, 'samvada', null, $client);
+
+        ApplicantVerification::query()->updateOrCreate(['user_uuid' => $user->uuid], [
+            'phone' => $normalized,
+            'is_on_whatsapp' => $isOnWhatsApp,
+            'checked_at' => now(),
+        ]);
+
+        if ($isOnWhatsApp) {
+            UserProfile::query()->updateOrCreate(['user_uuid' => $user->uuid], ['phone' => $normalized]);
+        }
+
+        return $isOnWhatsApp;
+    }
+
+    /**
      * URL inbox Samvada untuk pemohon, atau NULL bila Samvada tidak tersedia.
      */
     public function chatUrl(RakacaSubmission $submission): ?string

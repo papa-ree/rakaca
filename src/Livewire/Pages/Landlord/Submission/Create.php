@@ -8,6 +8,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Paparee\Rakaca\Livewire\Pages\Guest\Submission\Create as GuestCreate;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Services\ApplicantWhatsAppService;
 
 /**
  * Tambah pengajuan manual oleh admin, atas nama user terdaftar.
@@ -30,6 +31,9 @@ class Create extends GuestCreate
         }
 
         parent::mount();
+
+        // Nomor WA mengikuti pemohon yang dipilih, bukan akun admin.
+        $this->wa_phone = '';
     }
 
     protected function rules(): array
@@ -49,6 +53,15 @@ class Create extends GuestCreate
     protected function applicantUuid(): string
     {
         return $this->user_uuid;
+    }
+
+    /** Nomor WA ikut berganti saat admin memilih pemohon lain. */
+    public function updatedUserUuid(): void
+    {
+        $applicant = User::query()->where('uuid', $this->user_uuid)->first();
+
+        $this->wa_phone = (string) app(ApplicantWhatsAppService::class)->phone($applicant);
+        $this->resetErrorBag('wa_phone');
     }
 
     protected function afterSave(RakacaSubmission $submission): void
@@ -77,6 +90,7 @@ class Create extends GuestCreate
             'pickerItems' => $this->pickerItems(),
             'preflightFields' => $this->preflightFields(),
             'preflightPassed' => $this->preflightPassed(),
+            ...$this->whatsappState(),
             ...$this->selectionData(),
             'userOptions' => $this->users
                 ->map(fn (User $user): array => [
