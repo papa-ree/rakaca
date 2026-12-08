@@ -6,7 +6,7 @@
     ];
 @endphp
 
-<section class="{{ $card }} {{ $enter }} min-[960px]:col-span-5" style="animation-delay: 300ms">
+<section class="{{ $card }} {{ $enter }} min-[960px]:col-span-6" style="animation-delay: 340ms">
     <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-gray-700">
         <h2 class="text-sm font-semibold text-gray-900 dark:text-white">{{ __('Perlu tindakan') }}</h2>
         <span class="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">

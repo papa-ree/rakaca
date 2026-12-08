@@ -94,9 +94,10 @@
         @include('rakaca::livewire.pages.landlord.dashboard.sections.summary')
         @include('rakaca::livewire.pages.landlord.dashboard.sections.uptime')
         @include('rakaca::livewire.pages.landlord.dashboard.sections.gupa')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.attention')
+        @include('rakaca::livewire.pages.landlord.dashboard.sections.edge')
         @include('rakaca::livewire.pages.landlord.dashboard.sections.health')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.submissions')
+        @include('rakaca::livewire.pages.landlord.dashboard.sections.attention')
         @include('rakaca::livewire.pages.landlord.dashboard.sections.activity')
+        @include('rakaca::livewire.pages.landlord.dashboard.sections.submissions')
     </div>
 </div>

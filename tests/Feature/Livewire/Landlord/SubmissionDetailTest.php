@@ -182,6 +182,30 @@ it('tombol cek WhatsApp memverifikasi nomor saat diklik', function () {
         ->assertSee('WhatsApp terverifikasi');
 });
 
+it('menampilkan riwayat status beserta petugas yang mengubahnya', function () {
+    foreach (['submission.read', 'submission.update'] as $perm) {
+        Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
+    }
+
+    $admin = User::factory()->create(['name' => 'Petugas Timeline']);
+    $admin->givePermissionTo(['submission.read', 'submission.update']);
+    $this->actingAs($admin);
+
+    $submission = landlordDetailFixture();
+    $submission->update(['status' => SubmissionStatus::Diproses]);
+
+    $history = $submission->fresh()->statusHistory();
+
+    expect($history)->toHaveCount(2)
+        ->and($history->last()['status'])->toBe(SubmissionStatus::Diproses)
+        ->and($history->last()['actor'])->toBe('Petugas Timeline');
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->assertSee('Riwayat Status')
+        ->assertSee('Diproses')
+        ->assertSee('Petugas Timeline');
+});
+
 it('menegakkan max_length resolusi termasuk field opsional', function () {
     foreach (['submission.read', 'submission.update'] as $perm) {
         Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
@@ -268,4 +292,42 @@ it('memvalidasi field resolusi radio, checkboxes, dan time', function () {
         ->assertHasErrors(['resolution.pilihan', 'resolution.centang.0', 'resolution.waktu']);
 
     expect($submission->fresh()->status)->toBe(SubmissionStatus::Diproses);
+});
+
+it('menampilkan hasil layanan sebagai kartu read-only dari response schema', function () {
+    Permission::firstOrCreate(['name' => 'submission.read', 'guard_name' => 'web']);
+
+    $admin = User::factory()->create(['name' => 'Petugas Hasil']);
+    $admin->givePermissionTo('submission.read');
+    $this->actingAs($admin);
+
+    $submission = landlordDetailFixture();
+    $submission->form->update([
+        'response_form_schema' => [
+            ['key' => 'nomor_surat', 'label' => 'Nomor Surat', 'type' => 'string'],
+            ['key' => 'setuju', 'label' => 'Disetujui', 'type' => 'checkbox'],
+            ['key' => 'centang', 'label' => 'Berkas Terverifikasi', 'type' => 'checkboxes'],
+        ],
+    ]);
+    $submission->update(['status' => SubmissionStatus::Selesai]);
+    $submission->response()->create([
+        'resolution_data' => [
+            'nomor_surat' => 'B-900',
+            'setuju' => false,
+            'centang' => ['KTP', 'NPWP'],
+        ],
+        'resolved_at' => now(),
+        'resolved_by' => $admin->uuid,
+    ]);
+
+    Livewire::test(Detail::class, ['submission' => $submission->fresh()])
+        ->assertSee('Hasil Layanan')
+        ->assertSee('Nomor Surat')
+        ->assertSee('B-900')
+        ->assertSee('Disetujui')
+        ->assertSee('Tidak')
+        ->assertSee('Berkas Terverifikasi')
+        ->assertSee('KTP')
+        ->assertSee('NPWP')
+        ->assertDontSee('Riwayat Respon');
 });

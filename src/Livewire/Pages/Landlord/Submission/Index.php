@@ -6,6 +6,8 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Paparee\Rakaca\Enums\SubmissionStatus;
+use Paparee\Rakaca\Models\RakacaService;
 use Paparee\Rakaca\Models\RakacaSubmission;
 
 #[Layout('rakaca::layouts.app')]
@@ -21,7 +23,12 @@ class Index extends Component
 
     public function render()
     {
-        return view('rakaca::livewire.pages.landlord.submission.index');
+        return view('rakaca::livewire.pages.landlord.submission.index', [
+            'serviceOptions' => RakacaService::query()->orderBy('name')->pluck('name', 'id')->all(),
+            'statusOptions' => collect(SubmissionStatus::cases())
+                ->mapWithKeys(fn (SubmissionStatus $status) => [$status->value => $status->label()])
+                ->all(),
+        ]);
     }
 
     #[On('deleteItem')]

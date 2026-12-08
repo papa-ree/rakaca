@@ -354,6 +354,36 @@ it('berhasil menyimpan tipe radio, checkboxes, dan time', function () {
         ->and($fields[1]['options'])->toBe(['X', 'Y']);
 });
 
+it('menampilkan toast info saat menambah field input dan field respons', function () {
+    $user = formUser(['form.create', 'form.read']);
+
+    $test = Livewire::actingAs($user)->test(FormComponent::class);
+
+    // Field default saat mount tidak boleh memunculkan toast.
+    $test->assertNotDispatched('toast');
+
+    $test->call('addField')
+        ->assertDispatched('toast', fn ($name, $params) => ($params['type'] ?? null) === 'info');
+
+    $test->call('addResponseField')
+        ->assertDispatched('toast', fn ($name, $params) => ($params['type'] ?? null) === 'info');
+});
+
+it('menampilkan pratinjau form isian pemohon dan admin di tab preview', function () {
+    $user = formUser(['form.create', 'form.read']);
+
+    Livewire::actingAs($user)
+        ->test(FormComponent::class)
+        ->set('fields', [
+            ['key' => 'nama', 'label' => 'Nama', 'type' => 'string', 'required' => true, 'placeholder' => '', 'options' => [], 'order' => 1],
+        ])
+        ->set('response_fields', [
+            ['key' => 'nomor', 'label' => 'Nomor Surat', 'type' => 'string', 'required' => true, 'placeholder' => '', 'options' => [], 'order' => 1],
+        ])
+        ->assertSee('Form Isian Pemohon')
+        ->assertSee('Form Isian Admin');
+});
+
 it('menolak field pilihan tanpa opsi', function () {
     $service = RakacaService::create([
         'id' => (string) Str::uuid(),

@@ -58,8 +58,8 @@ class Form extends Component
             if (! auth()->user()->can('form.create')) {
                 abort(403);
             }
-            // Add a default field
-            $this->addField();
+            // Add a default field (tanpa toast: halaman baru saja dibuka)
+            $this->addField(notify: false);
         }
     }
 
@@ -118,7 +118,7 @@ class Form extends Component
         }
     }
 
-    public function addField(): void
+    public function addField(bool $notify = true): void
     {
         $this->fields[] = [
             'id' => (string) Str::ulid(),
@@ -133,6 +133,10 @@ class Form extends Component
             'preflight_endpoint_id' => '',
             'order' => count($this->fields) + 1,
         ];
+
+        if ($notify) {
+            $this->dispatch('toast', message: __('Field input berhasil ditambahkan.'), type: 'info');
+        }
     }
 
     public function duplicateField(int $index): void
@@ -225,6 +229,8 @@ class Form extends Component
             'max_length' => null,
             'validation' => FieldValidation::blank(),
         ];
+
+        $this->dispatch('toast', message: __('Field respons berhasil ditambahkan.'), type: 'info');
     }
 
     public function duplicateResponseField(int $index): void

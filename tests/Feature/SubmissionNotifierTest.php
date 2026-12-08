@@ -237,6 +237,36 @@ it('pesan penyelesaian memuat isian formulir respon admin', function () {
     );
 });
 
+it('pesan penyelesaian menampilkan checkbox, multi pilih, dan penanda berkas', function () {
+    $submission = submissionNotifierFixture();
+    $submission->update(['status' => SubmissionStatus::Diproses]);
+    $submission->form->update([
+        'response_form_schema' => [
+            ['key' => 'setuju', 'label' => 'Setuju', 'type' => 'checkbox'],
+            ['key' => 'centang', 'label' => 'Centang', 'type' => 'checkboxes'],
+            ['key' => 'lampiran', 'label' => 'Lampiran', 'type' => 'string'],
+        ],
+    ]);
+
+    rakacaWorkflow($submission)->complete([
+        'setuju' => false,
+        'centang' => ['A', 'B'],
+        'lampiran' => 'rakaca-submissions/hasil-surat.pdf',
+    ]);
+
+    NotificationFacade::assertSentOnDemand(
+        SubmissionStatusChanged::class,
+        function ($notification, $channels, $notifiable) {
+            $message = $notification->toWara($notifiable);
+
+            return str_contains($message, 'Setuju: Tidak')
+                && str_contains($message, 'Centang: A, B')
+                && ! str_contains($message, 'rakaca-submissions/')
+                && str_contains($message, 'Berkas hasil dapat diunduh di Rakaca.');
+        }
+    );
+});
+
 it('pesan penyelesaian memberitahu berkas respon dapat diunduh di rakaca', function () {
     $submission = submissionNotifierFixture();
     $submission->update(['status' => SubmissionStatus::Diproses]);

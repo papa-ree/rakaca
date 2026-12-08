@@ -66,7 +66,23 @@
                                             <dt class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1">{{ $field['label'] }}</dt>
                                             <dd class="text-sm font-medium text-gray-900 dark:text-white break-words">
                                                 @php $val = $items[$field['key']] ?? null; @endphp
-                                                @if(($field['type'] ?? '') === 'file' && is_string($val) && $val)
+                                                @if(($field['type'] ?? '') === 'checkbox')
+                                                    @if(filter_var($val, FILTER_VALIDATE_BOOLEAN))
+                                                        <span class="inline-flex items-center rounded-md border border-teal-100 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700 dark:border-teal-800/40 dark:bg-teal-900/20 dark:text-teal-300">{{ __('Ya') }}</span>
+                                                    @else
+                                                        <span class="inline-flex items-center rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ __('Tidak') }}</span>
+                                                    @endif
+                                                @elseif(($field['type'] ?? '') === 'checkboxes')
+                                                    @if(is_array($val) && $val !== [])
+                                                        <span class="flex flex-wrap gap-1.5">
+                                                            @foreach($val as $option)
+                                                                <span class="inline-flex items-center rounded-md border border-teal-100 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700 dark:border-teal-800/40 dark:bg-teal-900/20 dark:text-teal-300">{{ $option }}</span>
+                                                            @endforeach
+                                                        </span>
+                                                    @else
+                                                        <span class="text-gray-400 dark:text-gray-500">—</span>
+                                                    @endif
+                                                @elseif(($field['type'] ?? '') === 'file' && is_string($val) && $val)
                                                     <a href="{{ \Paparee\Rakaca\Support\SubmissionStorage::url($val) }}" target="_blank" class="inline-flex items-center gap-1.5 text-purple-600 dark:text-purple-400 hover:underline">
                                                         <x-lucide-download class="w-4 h-4" /> {{ __('Berkas') }}
                                                     </a>
@@ -108,20 +124,33 @@
                     @endif
 
                     {{-- Result / Response --}}
-                    @if($submission->response && $submission->response->resolution_data)
+                    @php $resolutionRows = $submission->resolutionRows(); @endphp
+                    @if (! empty($resolutionRows))
                         <div>
                             <h3 class="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider mb-3 flex items-center gap-2">
                                 <x-lucide-check-circle class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                                 {{ __('Hasil Layanan') }}
                             </h3>
                             <div class="p-4 bg-emerald-50/60 dark:bg-emerald-900/10 rounded-2xl border border-emerald-200 dark:border-emerald-800/30 space-y-3">
-                                @foreach($submission->response->resolution_data as $key => $val)
-                                    @if(is_string($val) && $val)
-                                        <div>
-                                            <dt class="text-xs font-semibold text-emerald-800 dark:text-emerald-300 mb-0.5">{{ Str::headline($key) }}</dt>
-                                            <dd class="text-sm text-gray-900 dark:text-white break-words">{{ $val }}</dd>
-                                        </div>
-                                    @endif
+                                @foreach($resolutionRows as $row)
+                                    <div>
+                                        <dt class="text-xs font-semibold text-emerald-800 dark:text-emerald-300 mb-0.5">{{ $row['label'] }}</dt>
+                                        <dd class="text-sm text-gray-900 dark:text-white break-words">
+                                            @if($row['file'])
+                                                <a href="{{ \Paparee\Rakaca\Support\SubmissionStorage::url($row['value']) }}" target="_blank" class="inline-flex items-center gap-1.5 text-purple-600 dark:text-purple-400 hover:underline">
+                                                    <x-lucide-download class="w-4 h-4" /> {{ basename($row['value']) }}
+                                                </a>
+                                            @elseif(! empty($row['items']))
+                                                <span class="flex flex-wrap gap-1.5">
+                                                    @foreach($row['items'] as $item)
+                                                        <span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-900/20 dark:text-emerald-300">{{ $item }}</span>
+                                                    @endforeach
+                                                </span>
+                                            @else
+                                                {{ $row['value'] }}
+                                            @endif
+                                        </dd>
+                                    </div>
                                 @endforeach
                                 @if($submission->response->resolvedBy)
                                     <p class="pt-2 text-xs text-gray-500 dark:text-gray-400 border-t border-emerald-100 dark:border-emerald-800/20">

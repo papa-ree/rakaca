@@ -137,7 +137,7 @@
                                         <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ ucwords(str_replace('_', ' ', $key)) }}</dt>
                                         <dd class="break-all text-sm text-gray-900 dark:text-white sm:col-span-2">
                                             @if (is_array($val))
-                                                {{ json_encode($val) }}
+                                                {{ collect($val)->flatten()->implode(', ') }}
                                             @elseif (is_string($val) && (str_contains($val, 'rakaca-submissions/') || str_contains($val, 'rakaca-submission-uploads/')))
                                                 <a href="{{ \Paparee\Rakaca\Support\SubmissionStorage::url($val) }}" target="_blank" class="text-purple-600 hover:underline dark:text-purple-400">{{ basename($val) }}</a>
                                             @else
@@ -152,6 +152,46 @@
                         @endif
                     </div>
                 </div>
+
+                {{-- Hasil Layanan (read-only, dari response schema) --}}
+                @php $resolutionRows = $submission->resolutionRows(); @endphp
+                @if (! empty($resolutionRows))
+                    <div class="rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                        <div class="border-b border-gray-200 px-4 py-3 dark:border-gray-700 sm:px-6">
+                            <h2 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                                <x-lucide-check-circle class="size-4 text-emerald-500" /> {{ __('Hasil Layanan') }}
+                            </h2>
+                        </div>
+                        <div class="p-4 sm:p-6">
+                            <dl class="divide-y divide-gray-100 dark:divide-gray-700">
+                                @foreach ($resolutionRows as $row)
+                                    <div class="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-3 sm:gap-4">
+                                        <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ $row['label'] }}</dt>
+                                        <dd class="break-all text-sm text-gray-900 dark:text-white sm:col-span-2">
+                                            @if ($row['file'])
+                                                <a href="{{ \Paparee\Rakaca\Support\SubmissionStorage::url($row['value']) }}" target="_blank" class="text-purple-600 hover:underline dark:text-purple-400">{{ basename($row['value']) }}</a>
+                                            @elseif (! empty($row['items']))
+                                                <span class="flex flex-wrap gap-1.5">
+                                                    @foreach ($row['items'] as $item)
+                                                        <span class="inline-flex items-center rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ $item }}</span>
+                                                    @endforeach
+                                                </span>
+                                            @else
+                                                {{ $row['value'] }}
+                                            @endif
+                                        </dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                            @if ($submission->response?->resolvedBy || $submission->response?->resolved_at)
+                                <p class="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                                    {{ __('Diproses oleh :name', ['name' => $submission->response->resolvedBy?->name ?? $submission->response->resolved_by]) }}
+                                    · {{ optional($submission->response->resolved_at)->format('d M Y H:i') }}
+                                </p>
+                            @endif
+                        </div>
+                    </div>
+                @endif
 
                 {{-- Surat Srikandi --}}
                 @if (! empty($submission->items['srikandi']))
@@ -219,7 +259,7 @@
                 </div>
 
                 {{-- Riwayat Respon --}}
-                @if ($submission->response && ($submission->response->rejection_reason || $submission->response->revise_note || $submission->response->resolution_data))
+                @if ($submission->response && ($submission->response->rejection_reason || $submission->response->revise_note))
                     <div class="rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         <div class="border-b border-gray-200 px-4 py-3 dark:border-gray-700 sm:px-6">
                             <h2 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
@@ -239,28 +279,43 @@
                                     <p class="mt-1 text-sm text-gray-900 dark:text-white">{{ $submission->response->revise_note }}</p>
                                 </div>
                             @endif
-                            @if (! empty($submission->response->resolution_data))
-                                <div class="rounded-lg border border-teal-100 bg-teal-50 p-3 dark:border-teal-800/40 dark:bg-teal-900/20">
-                                    <p class="mb-2 text-xs font-semibold text-teal-700 dark:text-teal-300">{{ __('Hasil Layanan') }}</p>
-                                    <dl class="space-y-1.5">
-                                        @foreach ($submission->response->resolution_data as $rk => $rv)
-                                            <div class="flex gap-2 text-sm">
-                                                <dt class="min-w-[10rem] text-xs font-semibold text-gray-500 dark:text-gray-400">{{ Str::headline($rk) }}</dt>
-                                                <dd class="break-all text-sm text-gray-900 dark:text-white">{{ is_array($rv) ? json_encode($rv) : $rv }}</dd>
-                                            </div>
-                                        @endforeach
-                                    </dl>
-                                    @if ($submission->response->resolvedBy)
-                                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                                            {{ __('Diproses oleh :name', ['name' => $submission->response->resolvedBy?->name ?? $submission->response->resolved_by]) }}
-                                            · {{ optional($submission->response->resolved_at)->format('d M Y H:i') }}
-                                        </p>
-                                    @endif
-                                </div>
-                            @endif
                         </div>
                     </div>
                 @endif
+
+                {{-- Riwayat Status --}}
+                <div class="rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    <div class="border-b border-gray-200 px-4 py-3 dark:border-gray-700 sm:px-6">
+                        <h2 class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                            <x-lucide-activity class="size-4 text-gray-400 dark:text-gray-500" /> {{ __('Riwayat Status') }}
+                        </h2>
+                    </div>
+                    <div class="p-4 sm:p-6">
+                        @php $history = $submission->statusHistory(); @endphp
+                        @if ($history->isEmpty())
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Belum ada riwayat status.') }}</p>
+                        @else
+                            <ol class="relative space-y-4 border-s border-gray-200 ps-5 dark:border-gray-700">
+                                @foreach ($history as $row)
+                                    <li class="relative">
+                                        <span class="absolute -start-[27px] top-1 flex size-3.5 items-center justify-center rounded-full border-2 border-white bg-purple-500 dark:border-gray-800"></span>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium {{ $row['status']->badgeClass() }}">
+                                                {{ __($row['status']->label()) }}
+                                            </span>
+                                            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                                                {{ $row['actor'] ?? __('Sistem') }}
+                                            </span>
+                                            <span class="text-xs text-gray-500 dark:text-gray-400">
+                                                · {{ $row['at']?->format('d M Y H:i') }}
+                                            </span>
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        @endif
+                    </div>
+                </div>
             </div>
 
             {{-- Aksi Tiket --}}

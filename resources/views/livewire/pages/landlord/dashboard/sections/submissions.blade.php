@@ -2,7 +2,7 @@
     $recentSubmissions = $this->recentSubmissions;
 @endphp
 
-<section class="{{ $card }} {{ $enter }} min-[960px]:col-span-8" style="animation-delay: 380ms">
+<section class="{{ $card }} {{ $enter }} min-[960px]:col-span-12" style="animation-delay: 420ms">
     <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-gray-700">
         <h2 class="text-sm font-semibold text-gray-900 dark:text-white">{{ __('Pengajuan terbaru') }}</h2>
         <a href="{{ route('rakaca.landlord.submission.index') }}" wire:navigate

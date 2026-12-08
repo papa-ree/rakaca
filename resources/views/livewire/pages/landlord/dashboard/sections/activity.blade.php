@@ -9,7 +9,7 @@
     ];
 @endphp
 
-<section class="{{ $card }} {{ $enter }} min-[960px]:col-span-4" style="animation-delay: 420ms">
+<section class="{{ $card }} {{ $enter }} min-[960px]:col-span-6" style="animation-delay: 380ms">
     <div class="border-b border-gray-100 px-4 py-3 dark:border-gray-700">
         <h2 class="text-sm font-semibold text-gray-900 dark:text-white">{{ __('Aktivitas terbaru') }}</h2>
     </div>

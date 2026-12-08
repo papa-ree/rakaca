@@ -18,6 +18,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Services\PrometheusClient;
 
 #[Layout('rakaca::layouts.app')]
 #[Title('Rakaca | Overview')]
@@ -247,6 +248,17 @@ class Index extends Component
                 default => 'unknown',
             },
         ];
+    }
+
+    /**
+     * Trafik gateway dan pemblokiran 5 menit terakhir.
+     *
+     * @return array{configured: bool, available: bool, data: ?array<string, mixed>}
+     */
+    #[Computed]
+    public function edge(): array
+    {
+        return app(PrometheusClient::class)->edge();
     }
 
     /**

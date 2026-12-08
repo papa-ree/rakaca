@@ -13,7 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
 use Paparee\Rakaca\Casts\SubmissionStatusCast;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Jobs\FillApplicantNip;
@@ -183,6 +186,163 @@ class RakacaSubmission extends Model
                 ->orWhere('status', 'like', "%{$query}%")
                 ->orWhereHas('user', fn (Builder $user) => $user->where('name', 'like', "%{$query}%"));
         });
+    }
+
+    /**
+     * Filter tabel submission: layanan induk, status, dan status SLA.
+     * Urutan kondisi mengikuti {@see slaState()}.
+     */
+    public static function applyTableFilters(Builder $builder, array $filters): void
+    {
+        if (is_string($filters['status'] ?? null) && $filters['status'] !== '') {
+            $builder->where('status', $filters['status']);
+        }
+
+        if (is_string($filters['service_id'] ?? null) && $filters['service_id'] !== '') {
+            $builder->whereHas('form', fn (Builder $q) => $q->where('rakaca_service_id', $filters['service_id']));
+        }
+
+        $sla = $filters['sla'] ?? null;
+
+        if (! in_array($sla, ['berjalan', 'tepat-waktu', 'terlambat', 'jeda'], true)) {
+            return;
+        }
+
+        if ($sla === 'jeda') {
+            $builder->whereNotNull('sla_due_at')->whereNotNull('sla_paused_at');
+
+            return;
+        }
+
+        $builder->whereNull('sla_paused_at')->whereNotNull('sla_due_at');
+
+        $closed = [
+            SubmissionStatus::Selesai->value,
+            SubmissionStatus::Ditolak->value,
+            SubmissionStatus::Dibatalkan->value,
+        ];
+
+        if ($sla === 'tepat-waktu') {
+            $builder->where('status', SubmissionStatus::Selesai->value)
+                ->whereDoesntHave('response', fn (Builder $q) => $q->whereColumn('resolved_at', '>', 'rakaca_submissions.sla_due_at'));
+
+            return;
+        }
+
+        if ($sla === 'terlambat') {
+            $builder->where(function (Builder $q) use ($closed) {
+                $q->where(function (Builder $late) {
+                    $late->where('status', SubmissionStatus::Selesai->value)
+                        ->whereHas('response', fn (Builder $r) => $r->whereColumn('resolved_at', '>', 'rakaca_submissions.sla_due_at'));
+                })->orWhere(function (Builder $open) use ($closed) {
+                    $open->whereNotIn('status', $closed)
+                        ->where('sla_due_at', '<', now());
+                });
+            });
+
+            return;
+        }
+
+        $builder->whereNotIn('status', $closed)->where('sla_due_at', '>=', now());
+    }
+
+    /**
+     * Riwayat status dari activity log, urut lama ke baru.
+     *
+     * shortcut: sumbernya activity log yang dipangkas `activitylog.clean_after_days`,
+     * pindah ke tabel khusus bila riwayat harus permanen.
+     *
+     * @return Collection<int, array{status: SubmissionStatus, at: ?Carbon, actor: ?string}>
+     */
+    public function statusHistory(): Collection
+    {
+        return $this->activities()
+            ->with('causer')
+            ->orderBy('created_at')
+            ->get()
+            ->map(function ($activity) {
+                $status = $activity->attribute_changes?->get('attributes', [])['status'] ?? null;
+
+                return is_string($status)
+                    ? [
+                        'status' => SubmissionStatus::fromLegacy($status),
+                        'at' => $activity->created_at,
+                        'actor' => $activity->causer?->name,
+                    ]
+                    : null;
+            })
+            ->filter(fn (?array $row) => ($row['status'] ?? null) instanceof SubmissionStatus)
+            ->values();
+    }
+
+    /**
+     * Hasil layanan yang diisi petugas, dipetakan ke label response schema.
+     * Dipakai detail admin, halaman pemohon, dan pesan WhatsApp.
+     *
+     * @return array<int, array{label: string, value: string, type: string, items: array<int, string>|null, file: bool}>
+     */
+    public function resolutionRows(): array
+    {
+        $resolution = $this->response?->resolution_data ?? [];
+        $schema = $this->form?->response_form_schema ?? [];
+
+        if ($schema === []) {
+            // Tiket lama tanpa response schema: pakai hasil manual, lalu key mentah.
+            $resolution = filled($resolution['manual_result'] ?? null)
+                ? ['manual_result' => $resolution['manual_result']]
+                : $resolution;
+
+            $schema = array_map(
+                fn (string $key) => [
+                    'key' => $key,
+                    'label' => $key === 'manual_result' ? __('Hasil Layanan') : Str::headline($key),
+                ],
+                array_keys($resolution)
+            );
+        }
+
+        $rows = [];
+
+        foreach ($schema as $field) {
+            $key = (string) ($field['key'] ?? '');
+            $type = (string) ($field['type'] ?? 'string');
+
+            if ($key === '' || $type === 'information') {
+                continue;
+            }
+
+            $value = $resolution[$key] ?? null;
+            $items = null;
+
+            if (is_array($value)) {
+                $items = array_map(
+                    fn ($item) => is_bool($item) ? ($item ? __('Ya') : __('Tidak')) : (string) $item,
+                    $value
+                );
+                $value = implode(', ', $items);
+            }
+
+            if (is_bool($value)) {
+                $value = $value ? __('Ya') : __('Tidak');
+            }
+
+            $value = (string) $value;
+
+            if ($value === '') {
+                continue;
+            }
+
+            $rows[] = [
+                'label' => (string) ($field['label'] ?? Str::headline($key)),
+                'value' => $value,
+                'type' => $type,
+                'items' => $items,
+                'file' => str_contains($value, 'rakaca-submissions/')
+                    || str_contains($value, 'rakaca-submission-uploads/'),
+            ];
+        }
+
+        return $rows;
     }
 
     /**

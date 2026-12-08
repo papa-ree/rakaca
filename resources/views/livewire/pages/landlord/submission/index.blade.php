@@ -61,6 +61,17 @@
             ],
         ]"
         :with="['form.service', 'user', 'uploads', 'response']"
+        :filterOptions="[
+            ['key' => 'service_id', 'label' => __('Layanan'), 'options' => $serviceOptions],
+            ['key' => 'status', 'label' => __('Status'), 'options' => $statusOptions],
+            ['key' => 'sla', 'label' => __('SLA'), 'options' => [
+                'berjalan' => __('Berjalan'),
+                'tepat-waktu' => __('Tepat waktu'),
+                'terlambat' => __('Terlambat'),
+                'jeda' => __('Jeda'),
+            ]],
+        ]"
+        filterUsing="Paparee\Rakaca\Models\RakacaSubmission::applyTableFilters"
         searchUsing="Paparee\Rakaca\Models\RakacaSubmission::searchFor"
         searchPlaceholder="{{ __('Cari kode, status, atau nama pemohon…') }}"
         sortField="created_at"

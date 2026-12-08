@@ -20,6 +20,14 @@ return [
         'work_days' => array_map('intval', explode(',', (string) env('RAKACA_SLA_WORK_DAYS', '1,2,3,4,5'))),
     ],
 
+    // Ringkasan trafik gateway + pemblokiran di dashboard overview.
+    // Kosong = kartu menampilkan "belum dikonfigurasi", bukan error.
+    'prometheus' => [
+        'url' => env('PROMETHEUS_URL'),
+        'cache_ttl' => (int) env('PROMETHEUS_CACHE_TTL', 60),
+        'timeout' => (int) env('PROMETHEUS_TIMEOUT', 5),
+    ],
+
     // Notifikasi WhatsApp status pengajuan lewat client Wara milik Rakaca.
     'notify' => [
         'enabled' => (bool) env('RAKACA_WA_NOTIFY', false),
