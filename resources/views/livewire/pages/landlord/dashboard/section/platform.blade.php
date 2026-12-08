@@ -1,4 +1,30 @@
 @php
+    $card = 'rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800';
+    $enter = 'motion-safe:animate-rise';
+
+    $dots = [
+        'ok' => 'bg-teal-500',
+        'attention' => 'bg-amber-500',
+        'down' => 'bg-rose-500',
+        'unknown' => 'bg-gray-300 dark:bg-gray-600',
+    ];
+
+    $accent = [
+        'ok' => 'bg-teal-500',
+        'attention' => 'bg-amber-500',
+        'down' => 'bg-rose-500',
+        'unknown' => 'bg-gray-300 dark:bg-gray-600',
+    ];
+
+    $toneLabel = [
+        'ok' => __('Sehat'),
+        'attention' => __('Perhatian'),
+        'down' => __('Gangguan'),
+        'unknown' => __('Belum ada data'),
+    ];
+
+    $tones = $this->toneCounts;
+
     $circumference = 2 * M_PI * 42;
     $offset = $circumference * (1 - $tones['ok_percent'] / 100);
     $ringStroke = [

@@ -1,59 +1,7 @@
 @php
-    $duration = fn (int $seconds): string => \Bale\Niran\Support\UptimeTimeline::duration($seconds);
-
-    $dots = [
-        'ok' => 'bg-teal-500',
-        'attention' => 'bg-amber-500',
-        'down' => 'bg-rose-500',
-        'unknown' => 'bg-gray-300 dark:bg-gray-600',
-    ];
-
-    $accent = [
-        'ok' => 'bg-teal-500',
-        'attention' => 'bg-amber-500',
-        'down' => 'bg-rose-500',
-        'unknown' => 'bg-gray-300 dark:bg-gray-600',
-    ];
-
-    $barTone = [
-        'up' => 'bg-teal-500',
-        'partial' => 'bg-amber-500',
-        'down' => 'bg-rose-600',
-    ];
-
-    $monitorTone = [
-        'up' => 'ok',
-        'down' => 'down',
-        'pending' => 'attention',
-        'paused' => 'unknown',
-    ];
-
-    $toneLabel = [
-        'ok' => __('Sehat'),
-        'attention' => __('Perhatian'),
-        'down' => __('Gangguan'),
-        'unknown' => __('Belum ada data'),
-    ];
-
-    $uptime = $this->uptime;
-    $tones = $this->toneCounts;
-
-    $dayUptime = isset($uptime['stats']['overallUptime'])
-        ? number_format((float) $uptime['stats']['overallUptime'], 2)
-        : null;
-
-    $freshness = ! $uptime['configured']
-        ? __('UptimeRobot belum dikonfigurasi')
-        : ($uptime['fetched_at']
-            ? __('Diperbarui :time', ['time' => $uptime['fetched_at']->diffForHumans()])
-            : __('Menunggu sinkronisasi'));
-
     $inboxUrl = \Illuminate\Support\Facades\Route::has('samvada.inbox') && auth()->user()?->can('samvada.read')
         ? route('samvada.inbox')
         : null;
-
-    $card = 'rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800';
-    $enter = 'motion-safe:animate-rise';
 @endphp
 
 <div class="relative space-y-4">
@@ -71,7 +19,7 @@
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">
                 {{ __('Overview') }}
             </h1>
-            <p class="mt-1 max-w-3xl text-sm text-gray-600 dark:text-gray-400">{{ $this->finding }}</p>
+            <livewire:rakaca.pages.landlord.dashboard.section.finding />
         </div>
 
         <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -90,14 +38,14 @@
     </header>
 
     <div class="relative grid grid-cols-1 gap-4 min-[960px]:grid-cols-12">
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.platform')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.summary')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.uptime')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.gupa')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.edge')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.health')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.attention')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.activity')
-        @include('rakaca::livewire.pages.landlord.dashboard.sections.submissions')
+        <livewire:rakaca.pages.landlord.dashboard.section.platform />
+        <livewire:rakaca.pages.landlord.dashboard.section.summary />
+        <livewire:rakaca.pages.landlord.dashboard.section.uptime />
+        <livewire:rakaca.pages.landlord.dashboard.section.gupa />
+        <livewire:rakaca.pages.landlord.dashboard.section.edge />
+        <livewire:rakaca.pages.landlord.dashboard.section.health />
+        <livewire:rakaca.pages.landlord.dashboard.section.attention />
+        <livewire:rakaca.pages.landlord.dashboard.section.activity />
+        <livewire:rakaca.pages.landlord.dashboard.section.submissions />
     </div>
 </div>

@@ -1,4 +1,30 @@
 @php
+    $card = 'rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800';
+    $enter = 'motion-safe:animate-rise';
+
+    $duration = fn (int $seconds): string => \Bale\Niran\Support\UptimeTimeline::duration($seconds);
+
+    $dots = [
+        'ok' => 'bg-teal-500',
+        'attention' => 'bg-amber-500',
+        'down' => 'bg-rose-500',
+        'unknown' => 'bg-gray-300 dark:bg-gray-600',
+    ];
+
+    $barTone = [
+        'up' => 'bg-teal-500',
+        'partial' => 'bg-amber-500',
+        'down' => 'bg-rose-600',
+    ];
+
+    $monitorTone = [
+        'up' => 'ok',
+        'down' => 'down',
+        'pending' => 'attention',
+        'paused' => 'unknown',
+    ];
+
+    $uptime = $this->uptime;
     $axisStart = now()->startOfHour()->subHours(23);
 @endphp
 

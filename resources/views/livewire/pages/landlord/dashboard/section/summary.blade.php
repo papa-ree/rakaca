@@ -1,5 +1,33 @@
 @php
+    $card = 'rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800';
+    $enter = 'motion-safe:animate-rise';
+
+    $dots = [
+        'ok' => 'bg-teal-500',
+        'attention' => 'bg-amber-500',
+        'down' => 'bg-rose-500',
+        'unknown' => 'bg-gray-300 dark:bg-gray-600',
+    ];
+
+    $accent = [
+        'ok' => 'bg-teal-500',
+        'attention' => 'bg-amber-500',
+        'down' => 'bg-rose-500',
+        'unknown' => 'bg-gray-300 dark:bg-gray-600',
+    ];
+
     $counts = $this->counts;
+    $uptime = $this->uptime;
+
+    $dayUptime = isset($uptime['stats']['overallUptime'])
+        ? number_format((float) $uptime['stats']['overallUptime'], 2)
+        : null;
+
+    $freshness = ! $uptime['configured']
+        ? __('UptimeRobot belum dikonfigurasi')
+        : ($uptime['fetched_at']
+            ? __('Diperbarui :time', ['time' => $uptime['fetched_at']->diffForHumans()])
+            : __('Menunggu sinkronisasi'));
 
     $kpis = [
         [

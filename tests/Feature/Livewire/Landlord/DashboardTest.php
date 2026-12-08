@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Paparee\Rakaca\Livewire\Pages\Landlord\Dashboard\Index as DashboardIndex;
+use Paparee\Rakaca\Livewire\Pages\Landlord\Dashboard\Section\Activity;
+use Paparee\Rakaca\Livewire\Pages\Landlord\Dashboard\Section\Gupa;
 use Spatie\Permission\Models\Permission;
 
 function dashboardAdmin(): User
@@ -27,11 +29,22 @@ function dashboardAdmin(): User
 it('menampilkan command center untuk pemegang permission dashboard', function () {
     config()->set('niran.api_key', null);
 
-    Livewire::actingAs(dashboardAdmin())
+    Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
         ->test(DashboardIndex::class)
         ->assertOk()
         ->assertSee(__('Kesehatan layanan'))
         ->assertSee(__('Uptime tenant'));
+});
+
+it('memuat setiap kartu lewat placeholder skeleton saat lazy', function () {
+    config()->set('niran.api_key', null);
+
+    Livewire::actingAs(dashboardAdmin())
+        ->test(DashboardIndex::class)
+        ->assertOk()
+        ->assertSeeHtml('animate-pulse')
+        ->assertDontSee(__('Gupa Panel 7 hari'))
+        ->assertDontSee(__('Uptime tenant 24 jam'));
 });
 
 it('menolak komponen dashboard tanpa permission dashboard', function () {
@@ -95,7 +108,7 @@ it('menggambar strip uptime 24 jam untuk tenant yang dipetakan', function () {
         ]),
     ]);
 
-    Livewire::actingAs(dashboardAdmin())
+    Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
         ->test(DashboardIndex::class)
         ->assertOk()
         ->assertSee('Bale Satu')
@@ -129,7 +142,7 @@ it('merangkum layanan yang perlu perhatian di kalimat pembuka', function () {
         'updated_at' => now(),
     ]);
 
-    Livewire::actingAs(dashboardAdmin())
+    Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
         ->test(DashboardIndex::class)
         ->assertOk()
         ->assertSee('Aduan Warga — 1 menunggu');
@@ -138,7 +151,7 @@ it('merangkum layanan yang perlu perhatian di kalimat pembuka', function () {
 it('menampilkan empty state saat data lintas paket belum tersedia', function () {
     config()->set('niran.api_key', null);
 
-    Livewire::actingAs(dashboardAdmin())
+    Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
         ->test(DashboardIndex::class)
         ->assertOk()
         ->assertSee(__('UptimeRobot belum dikonfigurasi'))
@@ -150,7 +163,7 @@ it('tidak merender aksi inbox saat user tidak berpermission samvada', function (
     config()->set('niran.api_key', null);
     Route::get('/samvada/inbox', fn () => '')->name('samvada.inbox');
 
-    Livewire::actingAs(dashboardAdmin())
+    Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
         ->test(DashboardIndex::class)
         ->assertOk()
         ->assertDontSee(__('Inbox chat'))
@@ -165,7 +178,7 @@ it('menautkan sel inbox saat user berpermission samvada', function () {
     Permission::firstOrCreate(['name' => 'samvada.read', 'guard_name' => 'web']);
     $user->givePermissionTo('samvada.read');
 
-    Livewire::actingAs($user)
+    Livewire::withoutLazyLoading()->actingAs($user)
         ->test(DashboardIndex::class)
         ->assertOk()
         ->assertSee('href="'.route('samvada.inbox').'"', false);
@@ -196,8 +209,8 @@ it('menghitung agregat Gupa dua seri per hari dan mengisi hari kosong', function
         'updated_at' => $today->copy()->addHour(),
     ]);
 
-    $gupa = Livewire::actingAs(dashboardAdmin())
-        ->test(DashboardIndex::class)
+    $gupa = Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
+        ->test(Gupa::class)
         ->instance()
         ->gupaDaily();
 
@@ -219,14 +232,14 @@ it('membaca ulang agregat Gupa dari cache tanpa objek', function () {
     config()->set('cache.default', 'serialized');
     Cache::flush();
 
-    Livewire::actingAs(dashboardAdmin())
-        ->test(DashboardIndex::class)
+    Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
+        ->test(Gupa::class)
         ->assertOk();
 
     // Render kedua membaca hasil dari cache; objek Carbon akan jadi
     // __PHP_Incomplete_Class dan halaman gagal.
-    $gupa = Livewire::actingAs(dashboardAdmin())
-        ->test(DashboardIndex::class)
+    $gupa = Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
+        ->test(Gupa::class)
         ->assertOk()
         ->instance()
         ->gupaDaily();
@@ -259,17 +272,16 @@ it('mengambil aktivitas terbaru hanya dari paket layanan', function () {
         ],
     ]);
 
-    $activity = Livewire::actingAs(dashboardAdmin())
-        ->test(DashboardIndex::class)
+    $activity = Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
+        ->test(Activity::class)
         ->instance()
         ->recentActivity();
 
     expect($activity)->toHaveCount(1)
         ->and($activity[0]['title'])->toContain('RakacaSubmission');
 
-    Livewire::actingAs(dashboardAdmin())
-        ->test(DashboardIndex::class)
-        ->assertOk()
+    Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
+        ->test(Activity::class)
         ->assertSee('RakacaSubmission dibuat')
         ->assertDontSee('Post dibuat');
 });
@@ -280,8 +292,7 @@ it('menampilkan empty state Gupa saat tabel tidak tersedia', function () {
     Schema::dropIfExists('gupa_panel_request_logs');
     Schema::dropIfExists('gupa_panel_blocked_ips');
 
-    Livewire::actingAs(dashboardAdmin())
-        ->test(DashboardIndex::class)
-        ->assertOk()
+    Livewire::withoutLazyLoading()->actingAs(dashboardAdmin())
+        ->test(Gupa::class)
         ->assertSee(__('Data Gupa tidak tersedia.'));
 });

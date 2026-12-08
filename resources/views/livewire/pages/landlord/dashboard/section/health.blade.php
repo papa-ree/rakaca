@@ -1,4 +1,14 @@
 @php
+    $card = 'rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800';
+    $enter = 'motion-safe:animate-rise';
+
+    $dots = [
+        'ok' => 'bg-teal-500',
+        'attention' => 'bg-amber-500',
+        'down' => 'bg-rose-500',
+        'unknown' => 'bg-gray-300 dark:bg-gray-600',
+    ];
+
     $health = $this->health;
 @endphp
 

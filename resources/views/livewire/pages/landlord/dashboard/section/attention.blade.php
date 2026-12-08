@@ -1,4 +1,7 @@
 @php
+    $card = 'rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800';
+    $enter = 'motion-safe:animate-rise';
+
     $attention = $this->attention;
     $chips = [
         'down' => 'bg-rose-50 text-rose-700 border-rose-100 dark:bg-rose-900/20 dark:text-rose-300 dark:border-rose-800/40',
