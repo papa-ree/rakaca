@@ -4,13 +4,16 @@ namespace Paparee\Rakaca\Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Models\RakacaFormResponse;
 use Paparee\Rakaca\Models\RakacaService;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Notifications\NewSubmissionWebPush;
 use Paparee\Rakaca\Services\TicketWorkflowService;
+use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 function rakacaSubmission(?int $slaDays = null): RakacaSubmission
@@ -226,4 +229,34 @@ it('memblokir transisi ilegal dengan 403', function () {
     }
 
     expect($submission->fresh()->status)->toBe(SubmissionStatus::MenungguBerkas);
+});
+
+it('mengirim web push saat berkas pertama difinalisasi', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    Permission::findOrCreate('submission.read');
+    $user->givePermissionTo('submission.read');
+
+    $submission = rakacaSubmission();
+    app(TicketWorkflowService::class, ['submission' => $submission])->submitFiles();
+
+    Notification::assertSentTo($user, NewSubmissionWebPush::class, function (NewSubmissionWebPush $notification) use ($submission) {
+        return $notification->submission->is($submission);
+    });
+});
+
+it('tidak mengirim web push saat pengajuan revisi difinalisasi ulang', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    Permission::findOrCreate('submission.read');
+    $user->givePermissionTo('submission.read');
+
+    $submission = rakacaSubmission();
+    $submission->update(['status' => SubmissionStatus::MenungguRevisi]);
+
+    app(TicketWorkflowService::class, ['submission' => $submission])->submitFiles();
+
+    Notification::assertNotSentTo($user, NewSubmissionWebPush::class);
 });

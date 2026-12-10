@@ -2,9 +2,11 @@
 
 namespace Paparee\Rakaca\Services;
 
+use Bale\Core\Support\WebPushNotifier;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\RakacaFormResponse;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Notifications\NewSubmissionWebPush;
 use Paparee\Rakaca\Support\WorkdayCalendar;
 
 final class TicketWorkflowService
@@ -26,6 +28,10 @@ final class TicketWorkflowService
                 $this->snapshotSla();
             }
         );
+
+        if ($first) {
+            WebPushNotifier::toPermission('submission.read', new NewSubmissionWebPush($this->submission));
+        }
 
         return $this->notify(includeOfficers: true, confirmApplicant: $first);
     }

@@ -3,6 +3,7 @@
 namespace Paparee\Rakaca\Http\Controllers\Api\V1;
 
 use Bale\Api\Http\Controllers\Api\BaseApiController;
+use Bale\Core\Support\WebPushNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -10,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\Form;
 use Paparee\Rakaca\Models\RakacaSubmission;
+use Paparee\Rakaca\Notifications\NewSubmissionWebPush;
 use Paparee\Rakaca\Services\SubmissionNotifier;
 
 class SubmissionController extends BaseApiController
@@ -53,6 +55,8 @@ class SubmissionController extends BaseApiController
         ]);
 
         app(SubmissionNotifier::class)->notify($submission, includeOfficers: true, confirmApplicant: true);
+
+        WebPushNotifier::toPermission('submission.read', new NewSubmissionWebPush($submission));
 
         return $this->jsonResponse($submission->load('form:id,name,slug'), 201);
     }
