@@ -3,6 +3,7 @@
 namespace Paparee\Rakaca\Samvada;
 
 use Bale\Samvada\Contracts\ContextActions;
+use Bale\Samvada\Contracts\ContextBadges;
 use Bale\Samvada\Contracts\ContextProvider;
 use Bale\Samvada\Support\ContactContext;
 use Bale\Samvada\Support\Waktu;
@@ -10,8 +11,9 @@ use Illuminate\Support\Facades\Route;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Models\RakacaSubmission;
 use Paparee\Rakaca\Services\TicketWorkflowService;
+use Paparee\Rakaca\Support\ServicePalette;
 
-final class SubmissionContextProvider implements ContextActions, ContextProvider
+final class SubmissionContextProvider implements ContextActions, ContextBadges, ContextProvider
 {
     public function type(): string
     {
@@ -47,6 +49,25 @@ final class SubmissionContextProvider implements ContextActions, ContextProvider
             ],
             actions: $this->actions($submission),
         );
+    }
+
+    /** @return array<string, list<array{class: string, label: string}>> */
+    public function badges(array $ids): array
+    {
+        return RakacaSubmission::query()
+            ->with('form.service:id,name,color')
+            ->whereIn('id', $ids)
+            // Nilai legacy ikut dibuang agar pengajuan lama tidak tampak aktif.
+            ->whereNotIn('status', ['selesai', 'dibatalkan', 'approved', 'ditutup'])
+            ->get()
+            ->mapWithKeys(fn (RakacaSubmission $submission): array => [
+                (string) $submission->getKey() => [[
+                    'class' => ServicePalette::get($submission->form?->service?->color)['swatch'],
+                    'label' => ($submission->form?->service?->name ?? $submission->form?->name ?? __('Pengajuan'))
+                        .' — '.($submission->status?->label() ?? ''),
+                ]],
+            ])
+            ->all();
     }
 
     /** @return array<int, array{label: string, url?: string, action?: string}> */
