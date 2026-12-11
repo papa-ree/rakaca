@@ -47,6 +47,23 @@ it('memuat setiap kartu lewat placeholder skeleton saat lazy', function () {
         ->assertDontSee(__('Uptime tenant 24 jam'));
 });
 
+it('menempelkan atribut lazy pada root skeleton, bukan elemen di dalamnya', function () {
+    config()->set('niran.api_key', null);
+
+    $html = Livewire::actingAs(dashboardAdmin())->test(DashboardIndex::class)->html();
+
+    $sections = [
+        'platform', 'summary', 'uptime', 'gupa', 'edge',
+        'health', 'attention', 'activity', 'submissions',
+    ];
+
+    foreach ($sections as $section) {
+        $name = 'rakaca.pages.landlord.dashboard.section.'.$section;
+
+        expect($html)->toMatch('/<section[^>]*wire:name="'.preg_quote($name, '/').'"[^>]*>/');
+    }
+});
+
 it('menolak komponen dashboard tanpa permission dashboard', function () {
     Livewire::actingAs(User::factory()->create())
         ->test(DashboardIndex::class)
