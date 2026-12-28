@@ -8,6 +8,9 @@ return [
     // Nomor WhatsApp bantuan yang tampil di area guest (format 62…, tanpa "+").
     'support_whatsapp' => env('RAKACA_SUPPORT_WHATSAPP', '6285126061182'),
 
+    // Disk privat untuk berkas pengajuan. Kosong = `s3` di production, `public` di lokal.
+    'submission_disk' => env('RAKACA_SUBMISSION_DISK'),
+
     'ticket' => [
         'auto_cancel_hours' => (int) env('RAKACA_TICKET_AUTO_CANCEL_HOURS', 72),
         'rejection_min_chars' => (int) env('RAKACA_TICKET_REJECTION_MIN_CHARS', 10),

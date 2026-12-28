@@ -52,7 +52,7 @@
     @canany(['bale-list.update', 'bale-list.delete'])
         <td class="px-6 py-1.5 whitespace-nowrap w-px">
             <livewire:core.shared-components.item-actions :editUrl="route('rakaca.landlord.bale-list.edit', $record->id)"
-                :deleteId="$record->id" :navigate="false" wire:key="item-actions-{{ $record->id }}"
+                :deleteId="auth()->user()->can('bale-list.delete') ? $record->id : null" :navigate="false" wire:key="item-actions-{{ $record->id }}"
                 confirmMessage="{{ __('Are you sure you want to delete this Bale List?') }}" />
         </td>
     @endcanany

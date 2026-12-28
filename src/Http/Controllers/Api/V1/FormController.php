@@ -15,7 +15,7 @@ class FormController extends BaseApiController
             ->where('actived', true)
             ->with('service:id,name')
             ->orderByDesc('created_at')
-            ->paginate((int) $request->integer('per_page', 20));
+            ->paginate(max(1, min($request->integer('per_page', 20), 100)));
 
         return $this->jsonPaginated($forms);
     }

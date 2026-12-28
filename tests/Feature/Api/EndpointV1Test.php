@@ -194,3 +194,11 @@ test('token immediately blocks requests after revocation', function () {
     $this->getJson('/api/v1/rakaca/forms', ['Authorization' => 'Bearer '.$issued['plain']])
         ->assertUnauthorized();
 });
+
+test('submission listing caps per_page', function (int $asked, int $given) {
+    $issued = $this->tokens->issue('Client', ['rakaca.submission.read']);
+
+    $this->getJson('/api/v1/rakaca/submissions?per_page='.$asked, ['Authorization' => 'Bearer '.$issued['plain']])
+        ->assertOk()
+        ->assertJsonPath('meta.per_page', $given);
+})->with([[100000, 100], [0, 1], [30, 30]]);

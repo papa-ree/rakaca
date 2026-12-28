@@ -66,7 +66,7 @@ it('mengunduh CSV semua pengajuan dengan BOM dan header', function () {
 
     $response->assertOk();
 
-    $content = $response->getContent();
+    $content = $response->streamedContent();
 
     expect($response->headers->get('content-type'))->toContain('text/csv')
         ->and(str_starts_with($content, "\xEF\xBB\xBF"))->toBeTrue()

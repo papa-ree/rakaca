@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Paparee\Rakaca\Http\Controllers\SubmissionExportController;
+use Paparee\Rakaca\Http\Controllers\SubmissionFileController;
 use Paparee\Rakaca\Livewire\Pages\Guest\Dashboard\Index as GuestDashboardIndex;
 use Paparee\Rakaca\Livewire\Pages\Guest\SelectBale\Index as SelectBaleIndex;
 use Paparee\Rakaca\Livewire\Pages\Guest\Submission\Create as GuestSubmissionCreate;
@@ -35,6 +36,11 @@ Route::middleware(['web'])->group(function () {
 
         // Profil sendiri: tidak butuh permission, selalu memakai user yang login.
         Route::get('rakaca/profile', ProfileIndex::class)->name('profile.index');
+
+        // Dipakai pemohon dan petugas; tautannya dibuat SubmissionStorage::url().
+        Route::get('rakaca/submission-file', SubmissionFileController::class)
+            ->middleware('signed:relative')
+            ->name('submission-file');
 
         Route::group(['middleware' => ['permission:dashboard']], function () {
             Route::get('landlord-dashboard', LandlordDashboardIndex::class)->name('landlord-dashboard.index');

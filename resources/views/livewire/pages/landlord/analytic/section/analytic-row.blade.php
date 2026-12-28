@@ -26,7 +26,7 @@
         <td class="px-6 py-1.5 whitespace-nowrap w-px">
             <livewire:core.shared-components.item-actions 
                 :editUrl="route('rakaca.landlord.analytic.edit', $record->id)"
-                :deleteId="$record->id" 
+                :deleteId="auth()->user()->can('analytic.delete') ? $record->id : null" 
                 :navigate="false"
                 wire:key="item-actions-{{ $record->id }}"
                 confirmMessage="{{ __('Are you sure you want to delete this analytic?') }}" />

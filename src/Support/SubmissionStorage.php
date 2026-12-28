@@ -2,26 +2,25 @@
 
 namespace Paparee\Rakaca\Support;
 
-use Bale\Core\Support\Cdn;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Satu-satunya tempat yang memutuskan di mana berkas pengajuan disimpan.
  *
- * Production → S3, selain itu → disk `public` (bisa diakses lewat /storage).
- * View wajib memakai `url()` di sini, bukan `Storage::url()` default, supaya
- * link ikut pindah disk saat environment berubah.
+ * View wajib memakai `url()` di sini, bukan `Storage::url()` atau CDN, supaya
+ * berkas warga tidak punya tautan publik.
  */
 final class SubmissionStorage
 {
     public static function disk(): string
     {
-        return app()->isProduction() ? 's3' : 'public';
+        return config('rakaca.submission_disk') ?: (app()->isProduction() ? 's3' : 'public');
     }
 
     /**
-     * Preview berkas di production lewat CDN, karena URL S3 mentah tidak bisa
-     * di-embed (bucket privat / beda domain). Di lokal tetap pakai /storage.
+     * Tautan sementara yang hanya berlaku untuk user yang sedang login.
+     *
+     * Panggil hanya dari halaman yang sudah memeriksa hak atas pengajuannya.
      */
     public static function url(?string $path): ?string
     {
@@ -29,8 +28,9 @@ final class SubmissionStorage
             return null;
         }
 
-        return app()->isProduction()
-            ? Cdn::url($path)
-            : Storage::disk('public')->url($path);
+        return URL::temporarySignedRoute('rakaca.submission-file', now()->addHours(2), [
+            'path' => $path,
+            'user' => auth()->user()?->uuid,
+        ], absolute: false);
     }
 }

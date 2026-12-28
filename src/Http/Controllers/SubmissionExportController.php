@@ -3,9 +3,11 @@
 namespace Paparee\Rakaca\Http\Controllers;
 
 use Illuminate\Http\Response;
+use Illuminate\Support\LazyCollection;
 use Paparee\Rakaca\Models\RakacaSubmission;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SubmissionExportController
 {
@@ -24,12 +26,13 @@ class SubmissionExportController
         'Status SLA',
     ];
 
-    public function download(string $format): Response
+    public function download(string $format): Response|StreamedResponse
     {
         $rows = RakacaSubmission::query()
             ->with(['form.service', 'user', 'response'])
             ->latest('created_at')
-            ->get()
+            ->orderBy('id')
+            ->lazy(500)
             ->map(fn (RakacaSubmission $submission): array => [
                 $submission->code,
                 $submission->form?->service?->name ?? '-',
@@ -42,8 +45,7 @@ class SubmissionExportController
                 $submission->sla_due_at?->format('Y-m-d H:i'),
                 $submission->response?->resolved_at?->format('Y-m-d H:i'),
                 $submission->slaLabel() ?? '-',
-            ])
-            ->all();
+            ]);
 
         return $format === 'xlsx'
             ? $this->xlsx($rows)
@@ -51,33 +53,32 @@ class SubmissionExportController
     }
 
     /**
-     * @param  array<int, array<int, mixed>>  $rows
+     * @param  LazyCollection<int, array<int, mixed>>  $rows
      */
-    private function csv(array $rows): Response
+    private function csv(LazyCollection $rows): StreamedResponse
     {
-        $handle = fopen('php://temp', 'r+');
+        return response()->streamDownload(function () use ($rows) {
+            $handle = fopen('php://output', 'w');
 
-        fputcsv($handle, self::HEADERS);
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, self::HEADERS);
 
-        foreach ($rows as $row) {
-            fputcsv($handle, $row);
-        }
+            foreach ($rows as $row) {
+                fputcsv($handle, $row);
+            }
 
-        rewind($handle);
-        $content = "\xEF\xBB\xBF".stream_get_contents($handle);
-        fclose($handle);
-
-        return response($content, 200, [
+            fclose($handle);
+        }, 'rakaca-submissions-'.now()->format('Ymd-His').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="rakaca-submissions-'.now()->format('Ymd-His').'.csv"',
         ]);
     }
 
     /**
-     * @param  array<int, array<int, mixed>>  $rows
+     * @param  LazyCollection<int, array<int, mixed>>  $rows
      */
-    private function xlsx(array $rows): Response
+    private function xlsx(LazyCollection $rows): Response
     {
+        // shortcut: PhpSpreadsheet menahan semua sel di memori, ganti ke penulis streaming bila datanya puluhan ribu.
         $spreadsheet = new Spreadsheet;
         $spreadsheet->getActiveSheet()->fromArray([self::HEADERS, ...$rows]);
 

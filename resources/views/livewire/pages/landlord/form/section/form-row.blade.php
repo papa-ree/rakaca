@@ -42,7 +42,7 @@
     @canany(['form.update', 'form.delete'])
         <td class="px-6 py-1.5 whitespace-nowrap w-px">
             <livewire:core.shared-components.item-actions :editUrl="route('rakaca.landlord.form.edit', $record->id)"
-                :deleteId="$record->id" :navigate="true" wire:key="item-actions-{{ $record->id }}"
+                :deleteId="auth()->user()->can('form.delete') ? $record->id : null" :navigate="true" wire:key="item-actions-{{ $record->id }}"
                 confirmMessage="Are you sure you want to delete this form?" />
         </td>
     @endcanany

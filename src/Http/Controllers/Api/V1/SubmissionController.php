@@ -21,7 +21,7 @@ class SubmissionController extends BaseApiController
         $submissions = RakacaSubmission::query()
             ->with(['form:id,name,slug'])
             ->orderByDesc('created_at')
-            ->paginate((int) $request->integer('per_page', 20));
+            ->paginate(max(1, min($request->integer('per_page', 20), 100)));
 
         return $this->jsonPaginated($submissions);
     }
