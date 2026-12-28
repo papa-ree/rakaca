@@ -33,7 +33,8 @@ class SubmissionExportController
             ->latest('created_at')
             ->orderBy('id')
             ->lazy(500)
-            ->map(fn (RakacaSubmission $submission): array => [
+            // Teks berawalan = + - @ dibaca sebagai rumus oleh aplikasi spreadsheet.
+            ->map(fn (RakacaSubmission $submission): array => array_map(fn ($value) => is_string($value) ? preg_replace('/^[=+\-@\t\r](?=.)/', "'$0", $value) : $value, [
                 $submission->code,
                 $submission->form?->service?->name ?? '-',
                 $submission->form?->name ?? '-',
@@ -45,7 +46,7 @@ class SubmissionExportController
                 $submission->sla_due_at?->format('Y-m-d H:i'),
                 $submission->response?->resolved_at?->format('Y-m-d H:i'),
                 $submission->slaLabel() ?? '-',
-            ]);
+            ]));
 
         return $format === 'xlsx'
             ? $this->xlsx($rows)

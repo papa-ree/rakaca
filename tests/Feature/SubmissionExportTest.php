@@ -92,3 +92,19 @@ it('mengunduh XLSX yang bisa dibaca kembali', function () {
 
     @unlink($path);
 });
+
+it('menulis nama pemohon berawalan rumus sebagai teks', function () {
+    exportSubmission()->user->update(['name' => '=ABC(']);
+    $user = exportUser();
+
+    $csv = $this->actingAs($user)->get(route('rakaca.landlord.submission.export', 'csv'))->streamedContent();
+    expect($csv)->toContain("'=ABC(");
+
+    $response = $this->actingAs($user)->get(route('rakaca.landlord.submission.export', 'xlsx'))->assertOk();
+    $path = tempnam(sys_get_temp_dir(), 'rakaca-xlsx');
+    file_put_contents($path, $response->getContent());
+
+    expect(IOFactory::load($path)->getActiveSheet()->getCell('D2')->getValue())->toBe("'=ABC(");
+
+    @unlink($path);
+});
