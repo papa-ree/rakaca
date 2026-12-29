@@ -27,7 +27,7 @@ class SubmissionFileController
         $path = (string) $request->query('path');
 
         // Path berasal dari isian pengajuan, jadi jangan sampai membaca berkas lain di disk.
-        abort_unless(str_contains($path, 'rakaca-submission'), 404);
+        abort_unless(str_contains($path, 'rakaca-submission') && ! str_contains($path, '..'), 404);
 
         try {
             $stream = Storage::disk(SubmissionStorage::disk())->readStream($path);

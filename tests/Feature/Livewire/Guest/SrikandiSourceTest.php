@@ -250,3 +250,69 @@ it('mempertahankan salinan surat saat form srikandi disimpan ulang', function ()
 
     expect($submission->fresh()->items['srikandi']['nomor_naskah'])->toBe('400.3/KH/9/2026');
 });
+
+it('menolak lokasi berkas kiriman browser pada form baru', function (string $source) {
+    Storage::fake('public');
+    Storage::fake('local');
+
+    $form = srikandiForm([
+        ['key' => 'lampiran', 'label' => 'Lampiran', 'type' => 'file', 'required' => false],
+    ]);
+    $id = srikandiNaskah('400.5/KH/1/2026', '2026-06-01');
+
+    $component = Livewire::actingAs(User::factory()->create())
+        ->test(Create::class)
+        ->set('form_id', $form->id)
+        ->set('source', $source);
+
+    $source === 'srikandi'
+        ? $component->set('nomor_naskah', '400.5/KH/1/2026')->call('cariSurat')->call('gunakanSurat', $id)
+        : $component->set('uploads', [UploadedFile::fake()->create('berkas.pdf', 10, 'application/pdf')]);
+
+    $component->set('items.lampiran', 'rakaca-submissions/milik-orang-lain.pdf')
+        ->call('save')
+        ->assertHasErrors(['items.lampiran']);
+
+    expect(RakacaSubmission::count())->toBe(0);
+})->with(['upload', 'srikandi']);
+
+it('mengosongkan field berkas saat beralih ke surat srikandi', function () {
+    Storage::fake('local');
+
+    $form = srikandiForm([
+        ['key' => 'lampiran', 'label' => 'Lampiran', 'type' => 'file', 'required' => true],
+    ]);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(Create::class)
+        ->set('form_id', $form->id)
+        ->set('items.lampiran', UploadedFile::fake()->create('salah.txt', 10, 'text/plain'))
+        ->call('pilihSrikandi')
+        ->assertSet('items.lampiran', '');
+});
+
+it('hanya mempertahankan lokasi berkas yang sudah tersimpan saat form dilengkapi', function (bool $pakaiSurat) {
+    $user = User::factory()->create();
+    $form = srikandiForm([
+        ['key' => 'lampiran', 'label' => 'Lampiran', 'type' => 'file', 'required' => true],
+    ]);
+
+    $submission = RakacaSubmission::create([
+        'user_uuid' => $user->uuid,
+        'rakaca_form_id' => $form->id,
+        'code' => 'SUB_'.Str::upper(Str::random(8)),
+        'status' => SubmissionStatus::MenungguBerkas,
+        'items' => ['data' => ['lampiran' => 'rakaca-submissions/milik-sendiri.pdf']]
+            + ($pakaiSurat ? ['srikandi' => ['nomor_naskah' => '400.6/KH/1/2026', 'tanggal_naskah' => '2026-06-01']] : []),
+    ]);
+
+    Livewire::actingAs($user)
+        ->test(Edit::class, ['submission' => $submission])
+        ->call('saveItems')
+        ->assertHasNoErrors()
+        ->set('items.lampiran', 'rakaca-submissions/milik-orang-lain.pdf')
+        ->call('saveItems')
+        ->assertHasErrors(['items.lampiran']);
+
+    expect($submission->fresh()->items['data']['lampiran'])->toBe('rakaca-submissions/milik-sendiri.pdf');
+})->with(['tanpa surat' => false, 'dengan surat' => true]);

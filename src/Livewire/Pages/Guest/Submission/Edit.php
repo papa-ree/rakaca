@@ -87,21 +87,17 @@ class Edit extends Component
                 }
 
                 if ($type === 'file') {
-                    // Surat Srikandi sudah mewakili berkas, jadi field file tidak diminta.
-                    if ($this->surat) {
-                        continue;
-                    }
-
                     $current = $this->items[$field['key']] ?? null;
-                    $isExistingPath = is_string($current) && ! empty($current);
-                    if ($required && ! $isExistingPath) {
-                        $rule = 'required|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip';
-                    } elseif ($isExistingPath) {
-                        $rule = is_object($current)
-                            ? 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip'
-                            : 'nullable|string|max:10000';
+                    // Lokasi berkas datang dari browser, jadi hanya yang sudah tersimpan yang diterima.
+                    $isExistingPath = is_string($current) && $current !== ''
+                        && $current === ($this->submission->items['data'][$field['key']] ?? null);
+
+                    if ($isExistingPath) {
+                        $rule = 'string';
                     } else {
-                        $rule = 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip';
+                        // Surat Srikandi sudah mewakili berkas, jadi field file tidak wajib.
+                        $rule = ($required && ! $this->surat ? 'required' : 'nullable')
+                            .'|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip';
                     }
                 } elseif (in_array($type, ['select', 'radio'], true)) {
                     $options = $field['options'] ?? [];

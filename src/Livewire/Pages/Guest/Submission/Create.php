@@ -347,6 +347,12 @@ class Create extends Component
     {
         $this->source = 'srikandi';
         $this->uploads = [];
+
+        foreach ($this->selectedForm?->meta['fields'] ?? [] as $field) {
+            if (($field['type'] ?? null) === 'file') {
+                $this->items[$field['key']] = '';
+            }
+        }
     }
 
     public function cariSurat(): void
@@ -424,12 +430,8 @@ class Create extends Component
                 }
 
                 if ($type === 'file') {
-                    // Surat Srikandi sudah mewakili berkas, jadi field file tidak diminta.
-                    if ($this->source === 'srikandi') {
-                        continue;
-                    }
-
-                    $rule = $required
+                    // Surat Srikandi sudah mewakili berkas, jadi field file tidak wajib.
+                    $rule = $required && $this->source !== 'srikandi'
                         ? 'required|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip'
                         : 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip';
                 } elseif (in_array($type, ['select', 'radio'], true)) {

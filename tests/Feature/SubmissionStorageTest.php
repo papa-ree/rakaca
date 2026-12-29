@@ -61,5 +61,6 @@ it('mengunduh tipe berkas yang bisa memuat skrip dan menolak path lain', functio
 
     $this->get(SubmissionStorage::url('rakaca-submissions/a.svg'))->assertOk()->assertHeader('Content-Disposition', 'attachment');
     $this->get(SubmissionStorage::url('lain/a.pdf'))->assertNotFound();
+    $this->get(SubmissionStorage::url('rakaca-submissions/../lain/a.pdf'))->assertNotFound();
     $this->get(SubmissionStorage::url('rakaca-submissions/hilang.pdf'))->assertNotFound();
 });
