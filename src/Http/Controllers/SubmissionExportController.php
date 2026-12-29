@@ -34,7 +34,7 @@ class SubmissionExportController
             ->orderBy('id')
             ->lazy(500)
             // Teks berawalan = + - @ dibaca sebagai rumus oleh aplikasi spreadsheet.
-            ->map(fn (RakacaSubmission $submission): array => array_map(fn ($value) => is_string($value) ? preg_replace('/^[=+\-@\t\r](?=.)/', "'$0", $value) : $value, [
+            ->map(fn (RakacaSubmission $submission): array => array_map(fn ($value) => is_string($value) ? preg_replace('/^[=+\-@\t\r](?=.)/s', "'$0", $value) : $value, [
                 $submission->code,
                 $submission->form?->service?->name ?? '-',
                 $submission->form?->name ?? '-',
