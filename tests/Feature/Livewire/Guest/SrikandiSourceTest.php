@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Paparee\Rakaca\Enums\SubmissionStatus;
 use Paparee\Rakaca\Livewire\Pages\Guest\Submission\Create;
@@ -316,3 +317,43 @@ it('hanya mempertahankan lokasi berkas yang sudah tersimpan saat form dilengkapi
 
     expect($submission->fresh()->items['data']['lampiran'])->toBe('rakaca-submissions/milik-sendiri.pdf');
 })->with(['tanpa surat' => false, 'dengan surat' => true]);
+
+it('tidak menerima perubahan data surat dan hasil pemeriksaan dari browser', function (string $property) {
+    Livewire::actingAs(User::factory()->create())
+        ->test(Create::class)
+        ->set($property, ['nomor_naskah' => 'karangan']);
+})->with(['surat', 'suratResults', 'preflight'])->throws(CannotUpdateLockedPropertyException::class);
+
+it('tidak menerima perubahan data surat saat pengajuan dilengkapi', function () {
+    $user = User::factory()->create();
+    $submission = RakacaSubmission::create([
+        'user_uuid' => $user->uuid,
+        'rakaca_form_id' => srikandiForm()->id,
+        'code' => 'SUB_'.Str::upper(Str::random(8)),
+        'status' => SubmissionStatus::MenungguBerkas,
+        'items' => ['data' => []],
+    ]);
+
+    Livewire::actingAs($user)
+        ->test(Edit::class, ['submission' => $submission])
+        ->set('surat', ['nomor_naskah' => 'karangan']);
+})->throws(CannotUpdateLockedPropertyException::class);
+
+it('menolak pengajuan ke form yang tidak aktif', function (bool $dinonaktifkanSaatDiisi) {
+    Storage::fake('public');
+    Storage::fake('local');
+
+    $form = srikandiForm();
+    $dinonaktifkanSaatDiisi ?: $form->update(['actived' => false]);
+
+    $component = Livewire::actingAs(User::factory()->create())
+        ->test(Create::class)
+        ->set('form_id', $form->id)
+        ->set('uploads', [UploadedFile::fake()->create('berkas.pdf', 10, 'application/pdf')]);
+
+    $form->update(['actived' => false]);
+
+    $component->call('save')->assertHasErrors(['form_id']);
+
+    expect(RakacaSubmission::count())->toBe(0);
+})->with(['sejak awal' => false, 'saat sedang diisi' => true]);

@@ -10,7 +10,9 @@ use Bale\Nawasara\Services\PreflightResult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -55,6 +57,7 @@ class Create extends Component
     public array $items = [];
 
     /** Hasil preflight per key field: value, available, reason, error, status. */
+    #[Locked]
     public array $preflight = [];
 
     /** Form lengkap sudah pernah dibuka lewat pemeriksaan; edit nilai tidak menyembunyikannya lagi. */
@@ -70,8 +73,10 @@ class Create extends Component
     /** Nomor WhatsApp pemohon yang sedang dicek (guest: milik sendiri, admin: milik pemohon). */
     public string $wa_phone = '';
 
+    #[Locked]
     public array $suratResults = [];
 
+    #[Locked]
     public ?array $surat = null;
 
     public string $suratError = '';
@@ -412,7 +417,7 @@ class Create extends Component
     protected function rules(): array
     {
         $rules = [
-            'form_id' => 'required|uuid|exists:rakaca_forms,id',
+            'form_id' => ['required', 'uuid', Rule::exists('rakaca_forms', 'id')->where('actived', true)],
             'source' => 'required|in:upload,srikandi',
             'nomor_naskah' => 'nullable|string|max:191',
             'uploads' => 'nullable|array|max:3',

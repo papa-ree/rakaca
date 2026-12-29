@@ -5,6 +5,7 @@ namespace Paparee\Rakaca\Livewire\Pages\Guest\Submission;
 use Bale\Core\Support\Sanitize;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -27,6 +28,7 @@ class Edit extends Component
 
     public array $uploads = [];
 
+    #[Locked]
     public ?array $surat = null;
 
     protected function uploadPath(string $directory): string

@@ -2,6 +2,7 @@
 
 namespace Paparee\Rakaca\Livewire\Pages\Landlord\BaleList;
 
+use Bale\Cms\Models\BaleUser;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -40,6 +41,9 @@ class Index extends Component
 
     public function selectBale(string $id)
     {
+        // Sebelum sesi ditulis: kode tenant lain mempercayai bale_active_uuid tanpa cek ulang.
+        abort_unless(BaleUser::whereUserUuid(auth()->user()->uuid)->whereBaleId($id)->exists(), 403);
+
         session(['bale_active_uuid' => $id]);
 
         $selected_bale = BaleList::find($id);

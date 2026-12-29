@@ -9,6 +9,8 @@ use Bale\Cms\Models\BaleUser;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Paparee\Rakaca\Livewire\Pages\Guest\SelectBale\Index;
+use Paparee\Rakaca\Livewire\Pages\Landlord\BaleList\Index as LandlordBaleListIndex;
+use Spatie\Permission\Models\Permission;
 
 /**
  * Demo Test: Memilih Bale (Modul Rakaca)
@@ -109,3 +111,32 @@ it('dapat memilih bale dan diarahkan ke overview', function () {
         // Cek apakah diarahkan ke route yang benar
         ->assertRedirect(route('bale.cms.overview'));
 });
+
+it('menolak bale milik orang lain tanpa mengubah sesi tenant', function (string $component) {
+    $org = BaleOrganization::create(['id' => Str::uuid(), 'name' => 'Demo Org', 'slug' => 'demo-org']);
+    $bale = BaleList::create([
+        'id' => Str::uuid(),
+        'organization_id' => $org->id,
+        'name' => 'Bale Lain',
+        'slug' => 'bale-lain',
+        'database_host' => 'localhost',
+        'database_name' => 'lain_db',
+        'database_username' => 'user',
+        'database_password' => 'secret',
+        'is_active' => true,
+    ]);
+
+    $user = User::factory()->create();
+    Permission::findOrCreate('bale-list.read');
+    $user->givePermissionTo('bale-list.read');
+
+    Livewire::actingAs($user)
+        ->test($component)
+        ->call('selectBale', $bale->id)
+        ->assertForbidden();
+
+    expect(session()->has('bale_active_uuid'))->toBeFalse();
+})->with([
+    'guest' => Index::class,
+    'landlord' => LandlordBaleListIndex::class,
+]);
